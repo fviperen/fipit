@@ -1,5 +1,8 @@
-import os, re, csv, math
+import os, re, csv, math, json
+import urllib.request, urllib.parse
 from datetime import datetime
+
+EIGEN_PROFIELEN_PAD = "eigen_profielen.json"
 
 PROFIELEN = {
     "b6": {
@@ -82,6 +85,8 @@ PROFIELEN = {
             "CH2: Strobe snelheid (000-255 = langzaam -> snel)",
         ),
     },
+}
+PROFIELEN.update({
     "cube1": {
         "naam": "Cube1 Laser",
         "trefwoorden": ("cube1", "cube 1", "cube1 laser"),
@@ -173,20 +178,184 @@ PROFIELEN = {
     "rook": {
         "naam": "Rookmachine",
         "trefwoorden": ("rookmachine", "rook", "smoke", "fog"),
-        "kanalen": 7,
+        "kanalen": 2,
         "indeling": (
             "CH1: Spray Fog (0-255 = Rookoutput)",
             "CH2: Red LED (0-255 = Rode LED-intensiteit)",
-            "CH3: Green LED (0-255 = Rode LED-intensiteit)",
-            "CH4: Blue LED (0-255 = Rode LED-intensiteit)",
-            "CH5: Strobe (stroboscoop functie)",
-            "CH6: LED Multi function (Multi LED Function)",
-            "CH7: Speed Multi function (Speed Multi LED Function)",
         ),
     },
-}
+})
 
-#deel2
+def laad_eigen_profielen():
+    if os.path.exists(EIGEN_PROFIELEN_PAD):
+        try:
+            with open(EIGEN_PROFIELEN_PAD, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                PROFIELEN.update(data)
+        except Exception:
+            pass
+
+def bewaar_eigen_profiel(code, profiel_dict):
+    PROFIELEN[code] = profiel_dict
+    bestaand = dict()
+    if os.path.exists(EIGEN_PROFIELEN_PAD):
+        try:
+            with open(EIGEN_PROFIELEN_PAD, "r", encoding="utf-8") as f:
+                bestaand = json.load(f)
+        except Exception:
+            bestaand = dict()
+    bestaand[code] = profiel_dict
+    with open(EIGEN_PROFIELEN_PAD, "w", encoding="utf-8") as f:
+        json.dump(bestaand, f, indent=2, ensure_ascii=False)
+GEMINI_KEY_PAD = "gemini_key.txt"
+
+def haal_gemini_key(vraag_indien_leeg=True):
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key and os.path.exists(GEMINI_KEY_PAD):
+        try:
+            with open(GEMINI_KEY_PAD, "r", encoding="utf-8") as f:
+                key = f.read().strip()
+        except Exception:
+            key = ""
+    if not key and vraag_indien_leeg:
+        key = input("Voer je Google AI (Gemini) API-key in (Enter = overslaan): ").strip()
+        if key:
+            try:
+                with open(GEMINI_KEY_PAD, "w", encoding="utf-8") as f:
+                    f.write(key)
+            except Exception:
+                pass
+    return key
+
+def vind_werkend_gemini_model(key):
+    host = "generativelanguage" + "." + "googleapis.com"
+    lijst_url = "https://" + host + "/v1beta/models"
+    req = urllib.request.Request(lijst_url, headers={"x-goog-api-key": key})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    uitsluiten = ("embedding", "imagen", "veo", "tts", "audio", "image", "robotics", "computer", "aqa", "bisheng", "gemini-1.", "gemini-2.")
+    kandidaten = list()
+    for m in data.get("models", list()):
+        naam = m.get("name", "")
+        laag = naam.lower()
+        methodes = m.get("supportedGenerationMethods", list())
+        if "generateContent" in methodes and "gemini" in laag and not any(u in laag for u in uitsluiten):
+            kandidaten.append(naam)
+    voorkeuren = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3", "flash", "pro")
+    for voorkeur in voorkeuren:
+        for k in kandidaten:
+            if voorkeur in k.lower():
+                return "https://" + host + "/v1beta/" + k + ":generateContent", k
+    if kandidaten:
+        return "https://" + host + "/v1beta/" + kandidaten[0] + ":generateContent", kandidaten[0]
+    raise RuntimeError("Geen geschikt Gemini-model gevonden voor deze API-key.")
+
+def roep_gemini_aan(endpoint, key, prompt_tekst, timeout=15):
+    body = json.dumps({"contents": [{"parts": [{"text": prompt_tekst}]}]}).encode("utf-8")
+    req = urllib.request.Request(endpoint, data=body, headers={"Content-Type": "application/json", "x-goog-api-key": key})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            res = json.loads(resp.read().decode("utf-8"))
+        return res["candidates"][0]["content"]["parts"][0]["text"].strip()
+    except urllib.error.HTTPError as he:
+        detail = he.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(f"HTTP {he.code}: {detail}")
+
+def test_google_ai():
+    print("\n=== Google AI (Gemini) Verbindingstest ===")
+    key = haal_gemini_key(vraag_indien_leeg=True)
+    if not key:
+        print("-> Geen API-key ingevoerd. Test geannuleerd.")
+        return
+    if input(f"Huidige key gebruiken ({key[:6]}...{key[-4:]}) of nieuwe invoeren? (Enter = huidige / n = nieuw): ").strip().lower() == "n":
+        if os.path.exists(GEMINI_KEY_PAD):
+            os.remove(GEMINI_KEY_PAD)
+        os.environ.pop("GEMINI_API_KEY", None)
+        key = haal_gemini_key(vraag_indien_leeg=True)
+        if not key:
+            return
+    print("-> Beschikbare modellen ophalen en verbinding testen...")
+    try:
+        endpoint, model_naam = vind_werkend_gemini_model(key)
+        antwoord = roep_gemini_aan(endpoint, key, "Antwoord met exact 1 woord: OK", timeout=10)
+        print(f"-> SUCCES! Verbonden met '{model_naam}'. Antwoord: '{antwoord}'")
+        print(f"-> Key is opgeslagen in '{GEMINI_KEY_PAD}'.")
+    except Exception as e:
+        print(f"-> FOUT bij verbinden met Google AI:\n   {e}")
+
+def vraag_google_ai_profiel(zoekterm):
+    key = haal_gemini_key(vraag_indien_leeg=True)
+    if not key:
+        return None
+    print(f"-> Google AI raadplegen voor DMX-indeling van '{zoekterm}'...")
+    try:
+        endpoint, model_naam = vind_werkend_gemini_model(key)
+        prompt = (
+            f"Geef uitsluitend geldige JSON terug (geen markdown of uitleg) met de DMX512 kanaalindeling voor '{zoekterm}'. "
+            'Formaat: {"naam": "Volledige modelnaam", "kanalen": aantal_int, "indeling": ["CH1: functie (waarden)", "CH2: ..."]}. '
+            "Als het apparaat meerdere DMX-modi heeft, kies de meest gangbare standaardmodus."
+        )
+        tekst = roep_gemini_aan(endpoint, key, prompt, timeout=15)
+        tekst = re.sub(r"^```json\s*|\s*```$", "", tekst).strip()
+        data = json.loads(tekst)
+        indeling = data.get("indeling", list())
+        if not indeling:
+            return None
+        vol_naam = data.get("naam", zoekterm)
+        code = re.sub(r"[^a-z0-9]", "", vol_naam.lower())[:16] or "ai_dev"
+        profiel = {"naam": vol_naam, "trefwoorden": list((vol_naam.lower(), zoekterm.lower())), "kanalen": len(indeling), "indeling": indeling}
+        bewaar_eigen_profiel(code, profiel)
+        print(f"-> Google AI ({model_naam}) vond '{vol_naam}' ({len(indeling)} kan.) en sloeg dit lokaal op!")
+        return code
+    except Exception as e:
+        print(f"-> Google AI zoeken niet gelukt:\n   {e}")
+        return None
+
+def zoek_online_profiel(zoekterm):
+    print(f"-> Zoeken naar '{zoekterm}' in Open Fixture Library...")
+    try:
+        ofl_host = "open-fixture-library" + "." + "org"
+        url = "https://" + ofl_host + "/api/v1/fixtures/search"
+        payload = json.dumps({"searchQuery": zoekterm}).encode("utf-8")
+        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json", "User-Agent": "DMX-Patchlijst/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            sleutels = json.loads(resp.read().decode("utf-8"))
+        if sleutels:
+            kandidaten = sleutels[:5]
+            print("\nGevonden modellen in Open Fixture Library:")
+            for idx, k in enumerate(kandidaten, 1):
+                print(f"  {idx}. {k}")
+            print("  0. Verder zoeken via Google AI")
+            keuze = input("Kies een modelnummer: ").strip()
+            if keuze.isdigit() and 1 <= int(keuze) <= len(kandidaten):
+                gekozen_slug = kandidaten[int(keuze) - 1]
+                fix_url = "https://" + ofl_host + "/" + gekozen_slug + ".json"
+                req2 = urllib.request.Request(fix_url, headers={"User-Agent": "DMX-Patchlijst/1.0"})
+                with urllib.request.urlopen(req2, timeout=8) as resp2:
+                    fix_data = json.loads(resp2.read().decode("utf-8"))
+                modi = fix_data.get("modes", list())
+                if modi:
+                    modus = modi[0] if len(modi) == 1 else modi[vraag_getal("Kies modus-nummer: ", len(modi)) - 1]
+                    kanalen_lijst = modus.get("channels", list())
+                    avail_ch = fix_data.get("availableChannels", dict())
+                    indeling = list()
+                    for ch_idx, ch_key in enumerate(kanalen_lijst, 1):
+                        if ch_key is None:
+                            indeling.append(f"CH{ch_idx}: Niet gebruikt")
+                            continue
+                        ch_naam = avail_ch.get(ch_key, dict()).get("name", ch_key)
+                        indeling.append(f"CH{ch_idx}: {ch_naam}")
+                    vol_naam = fix_data.get("name", zoekterm)
+                    code = re.sub(r"[^a-z0-9]", "", vol_naam.lower())[:16] or "online_dev"
+                    profiel = {"naam": vol_naam, "trefwoorden": list((vol_naam.lower(), zoekterm.lower())), "kanalen": len(kanalen_lijst), "indeling": indeling}
+                    bewaar_eigen_profiel(code, profiel)
+                    print(f"-> Profiel '{vol_naam}' ({len(kanalen_lijst)} kan.) geladen en lokaal opgeslagen!")
+                    return code
+    except Exception:
+        pass
+    return vraag_google_ai_profiel(zoekterm)
+
 def vind_profiel_code(naam):
     laag = naam.lower().strip()
     if laag in PROFIELEN: return laag
@@ -207,7 +376,7 @@ def haal_kanaal_regels(item):
     kan = item.get("kanalen")
     if any(w in naam_l for w in ("rook", "smoke", "fog")):
         if kan == 1: return list(("CH1: Rookoutput / Volume (0-10 = Uit, 11-255 = Rook 1-100%)",))
-        if kan == 2: return list(("CH1: Rookoutput / Volume (0-10 = Uit, 11-255 = Rook)", "CH2: Ventilator / Timer / LED"))
+        if kan == 2: return list(("CH1: Spray Fog (0-255 = Rookoutput)", "CH2: Red LED (0-255 = Rode LED-intensiteit)"))
     return list(f"CH{i+1}: DMX Kanaal {i+1} (geen merkspecifiek profiel gekoppeld)" for i in range(kan))
 
 def kanaal_naar_schuif(kanaal, schuiven=8):
@@ -233,7 +402,6 @@ def herbereken(apparaten, blok8=False):
             app["eind"] = start + kan - 1
             app["kopie_naam"] = None
             adres = naar_blok_van_8(app["eind"] + 1) if blok8 else app["eind"] + 1
-
     for app in apparaten:
         bron = app.get("kopie_van")
         if bron is not None:
@@ -249,10 +417,8 @@ def herbereken(apparaten, blok8=False):
                 app["start"] = start
                 app["eind"] = start + app.get("kanalen") - 1
                 adres = naar_blok_van_8(app["eind"] + 1) if blok8 else app["eind"] + 1
-
     apparaten.sort(key=lambda a: (a.get("start"), a.get("kopie_van") is not None))
     return adres
-
 def bouw_kanaal_uitleg(overzicht):
     regels = list(("", "KANAALINDELING & SCHUIFREGELAARS PER DEVICE:", "-" * 95))
     for idx, app in enumerate(overzicht, 1):
@@ -300,12 +466,13 @@ def sla_op(overzicht, basis, keuzes, blok8=False):
     opgeslagen = list()
     if "1" in keuzes:
         pad = basis + ".txt"
-        with open(pad, "w", encoding="utf-8") as f: f.write(bouw_tabel(overzicht, True, blok8) + "\n")
+        with open(pad, "w", encoding="utf-8") as f:
+            f.write(bouw_tabel(overzicht, True, blok8) + "\n")
         opgeslagen.append(pad)
     if "2" in keuzes:
         pad = basis + "_dymo.csv"
         with open(pad, "w", newline="", encoding="utf-8-sig") as f:
-            w = csv.writer(f, delimiter=";")
+            w = csv.writer(f, delimiter=chr(59))
             w.writerow(("Device", "Startadres", "Kanalen", "Controller"))
             for it in overzicht:
                 w.writerow((it.get("naam"), f"DMX {it.get('start'):03d}", f"{it.get('kanalen')} kan.", formatteer_posities(it.get("start"), it.get("eind"))))
@@ -317,25 +484,25 @@ def sla_op(overzicht, basis, keuzes, blok8=False):
             ws = wb.active
             ws.title = "DMX Patchlijst"
             ws.append(("NR", "Apparaat", "Kanalen", "Startadres", "Bereik", "Controller (Pagina & Schuif)"))
-            for r in maak_rijen(overzicht): ws.append(r)
-            for lijn in bouw_kanaal_uitleg(overzicht): ws.append((lijn,))
+            for r in maak_rijen(overzicht):
+                ws.append(r)
+            for lijn in bouw_kanaal_uitleg(overzicht):
+                ws.append((lijn,))
             pad = basis + ".xlsx"
             wb.save(pad)
             opgeslagen.append(pad)
         except ImportError:
-            print("Let op: 'openpyxl' is niet geïnstalleerd (pip install openpyxl). Excel overgeslagen.")
+            print("Let op: openpyxl is niet geinstalleerd. Excel overgeslagen.")
     if "4" in keuzes:
         pad = basis + ".html"
-        lt, gt = "\x3c", "\x3e"
+        lt, gt = chr(60), chr(62)
         tr = "".join(f"{lt}tr{gt}{''.join(f'{lt}td{gt}{c}{lt}/td{gt}' for c in r)}{lt}/tr{gt}" for r in maak_rijen(overzicht))
         uitleg = "".join(f"{lt}p{gt}{l}{lt}/p{gt}" for l in bouw_kanaal_uitleg(overzicht))
-        html = f"{lt}html{gt}{lt}head{gt}{lt}meta charset='utf-8'{gt}{lt}style{gt}body{{font-family:sans-serif}}table{{border-collapse:collapse;width:100%}}th,td{{border:1px solid #888;padding:6px;text-align:left}}th{{background:#eee}}{lt}/style{gt}{lt}/head{gt}{lt}body{gt}{lt}h2{gt}DMX Patchlijst - {datetime.now():%d-%m-%Y %H:%M}{lt}/h2{gt}{lt}table{gt}{lt}tr{gt}{lt}th{gt}NR{lt}/th{gt}{lt}th{gt}Apparaat{lt}/th{gt}{lt}th{gt}Kanalen{lt}/th{gt}{lt}th{gt}Start{lt}/th{gt}{lt}th{gt}Bereik{lt}/th{gt}{lt}th{gt}Controller{lt}/th{gt}{lt}/tr{gt}{tr}{lt}/table{gt}{uitleg}{lt}/body{gt}{lt}/html{gt}"
-        with open(pad, "w", encoding="utf-8") as f: f.write(html)
+        html = f"{lt}html{gt}{lt}head{gt}{lt}meta charset='utf-8'{gt}{lt}/head{gt}{lt}body{gt}{lt}h2{gt}DMX Patchlijst{lt}/h2{gt}{lt}table border='1'{gt}{tr}{lt}/table{gt}{uitleg}{lt}/body{gt}{lt}/html{gt}"
+        with open(pad, "w", encoding="utf-8") as f:
+            f.write(html)
         opgeslagen.append(pad)
     return opgeslagen
-
-#deel3
-
 def importeer_bestand(pad):
     if not pad.endswith(".txt"): pad += ".txt"
     if not os.path.exists(pad):
@@ -371,8 +538,12 @@ def vraag_getal(prompt, max_val=None):
 def voeg_toe(apparaten, blok8=False):
     adres = herbereken(apparaten, blok8)
     keuzes_txt = ", ".join(k.upper() for k in PROFIELEN)
-    invoer = input(f"\nSoort lamp / apparaat (sneltoetsen: {keuzes_txt}): ").strip()
-    prof_code = vind_profiel_code(invoer)
+    invoer = input(f"\nSoort lamp / exact model (sneltoetsen: {keuzes_txt}): ").strip()
+    prof_code = vind_profiel_code(invoer) if invoer else None
+    if not prof_code and invoer:
+        if input(f"'{invoer}' staat nog niet lokaal. Online zoeken via OFL / Google AI? (j/n): ").strip().lower() in ("j", "ja"):
+            prof_code = zoek_online_profiel(invoer)
+
     if prof_code:
         profiel = PROFIELEN.get(prof_code)
         if invoer.lower() == prof_code:
@@ -380,7 +551,7 @@ def voeg_toe(apparaten, blok8=False):
             naam = f"{profiel.get('naam')} {extra}".strip() if extra else profiel.get("naam")
         else:
             naam = invoer
-            print(f"-> Profiel herkend: {profiel.get('naam')} ({profiel.get('kanalen')} kan.)")
+            print(f"-> Profiel gekoppeld: {profiel.get('naam')} ({profiel.get('kanalen')} kan.)")
         kanalen = profiel.get("kanalen")
     else:
         naam, kanalen = invoer or f"Apparaat {len(apparaten) + 1}", None
@@ -412,13 +583,15 @@ def wijzig(apparaten, blok8=False):
     nieuwe_naam = input(f"Nieuwe naam (of {keuzes_txt}, Enter = '{app.get('naam')}'): ").strip()
     if nieuwe_naam:
         code = vind_profiel_code(nieuwe_naam)
+        if not code and input(f"'{nieuwe_naam}' online zoeken via OFL / Google AI? (j/n): ").strip().lower() in ("j", "ja"):
+            code = zoek_online_profiel(nieuwe_naam)
         if code:
             p = PROFIELEN.get(code)
             naam_def = p.get("naam") if nieuwe_naam.lower() == code else nieuwe_naam
             app.update({"naam": naam_def, "kanalen": p.get("kanalen"), "profiel": code})
         else:
             app["naam"] = nieuwe_naam
-            app["profiel"] = vind_profiel_code(nieuwe_naam)
+            app["profiel"] = None
     if app.get("kopie_van") is not None:
         if input("Adres loskoppelen en eigen adres geven? (j/n): ").strip().lower() in ("j", "ja"):
             app["kopie_van"], app["kanalen"] = None, vraag_getal("Aantal kanalen: ", 512)
@@ -468,6 +641,7 @@ def kies_en_opslaan(overzicht, blok8=False):
     print("\nOpgeslagen bestanden:", ", ".join(bestanden) if bestanden else "Geen")
 
 def main():
+    laad_eigen_profielen()
     apparaten, rook_kan, blok8 = list(), 0, False
     print("=== DMX Patchlijst Generator (8-kanaals Controller) ===")
     if input("Wil je een bestaande patchlijst (.txt) importeren? (j/n): ").strip().lower() in ("j", "ja"):
@@ -492,7 +666,7 @@ def main():
             if r_start < adres: print(f"\nWAARSCHUWING: Geen ruimte voor rookmachine (overlap vanaf {r_start})!")
             else: overzicht.append({"naam": "Rookmachine", "kanalen": rook_kan, "start": r_start, "eind": 512})
         toon_overzicht(overzicht, blok8)
-        actie = input("\n1. Toevoegen  2. Aanpassen  3. Verwijderen  4. Rookmachine  5. Opslaan  6. Wissel 8-blok  7. Lijst weergeven  8. Verlaten  9. Volgorde wijzigen\nKeuze: ").strip()
+        actie = input("\n1. Toevoegen  2. Aanpassen  3. Verwijderen  4. Rookmachine  5. Opslaan  6. Wissel 8-blok  7. Lijst weergeven  8. Verlaten  9. Volgorde wijzigen  10. Test Google AI\nKeuze: ").strip()
         if actie == "5":
             kies_en_opslaan(overzicht, blok8)
             break
@@ -504,17 +678,24 @@ def main():
             elif keuze_exit in ("n", "nee"):
                 print("Programma afgesloten zonder op te slaan.")
                 break
-        elif actie == "1": voeg_toe(apparaten, blok8)
-        elif actie == "2": wijzig(apparaten, blok8)
-        elif actie == "3": verwijder(apparaten, blok8)
+        elif actie == "1":
+            voeg_toe(apparaten, blok8)
+        elif actie == "2":
+            wijzig(apparaten, blok8)
+        elif actie == "3":
+            verwijder(apparaten, blok8)
         elif actie == "4":
             rook_kan = vraag_getal("Aantal kanalen rookmachine: ") if input("Rookmachine gebruiken? (j/n): ").strip().lower() in ("j", "ja") else 0
-        elif actie == "6": blok8 = not blok8
+        elif actie == "6":
+            blok8 = not blok8
         elif actie == "7":
             toon_overzicht(overzicht, blok8)
             input("\nDruk op Enter om terug te gaan naar het menu...")
-        elif actie == "9": verplaats(apparaten, blok8)
+        elif actie == "9":
+            verplaats(apparaten, blok8)
+        elif actie == "10":
+            test_google_ai()
+            input("\nDruk op Enter om terug te gaan naar het menu...")
 
-if __name__ == "__main__":
-    main()
+main()
 

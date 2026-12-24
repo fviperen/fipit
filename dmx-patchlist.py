@@ -2,6 +2,7 @@ import os, re, csv, math, json
 import urllib.request, urllib.parse
 from datetime import datetime
 
+MAX_KANALEN = 192
 EIGEN_PROFIELEN_PAD = "eigen_profielen.json"
 
 PROFIELEN = {
@@ -86,105 +87,6 @@ PROFIELEN = {
         ),
     },
 }
-PROFIELEN.update({
-    "cube1": {
-        "naam": "Cube1 Laser",
-        "trefwoorden": ("cube1", "cube 1", "cube1 laser"),
-        "kanalen": 16,
-        "indeling": (
-            "CH1: Intensiteit (0 = Uit, 1-255 = 1-100% intensiteit)",
-            "CH2: Auto-snelheid / Audio (0-26 = Standaard auto, 27-127 = Langzaam -> snel, 128-255 = Audio-gevoeligheid)",
-            "CH3: Patroon- / Effectgroep (0-127 = Patroongroep 16/stap, 128-255 = Effectgroep 16/stap)",
-            "CH4: Patroon- / Effectselectie (0-4 = Blackout, 5-255 = Patroonkeuze 5/stap; Effectgroep: 0-1 alles, 2-255 effect)",
-            "CH5: Kleur (0-3 = Origineel, 4-31 = Vast, 32-43 = Kleurwissels, 44-239 = Flow-effecten, 240-255 = Geleidelijk tekenen)",
-            "CH6: Kleursnelheid (0-3 = Uit, 4-127 = Met de klok mee, 128-255 = Tegen de klok in)",
-            "CH7: Lijn- / Puntmodus (0-63 = Highlight lijnsnelheid, 64-127 = Lijnsnelheid, 128-255 = Puntsnelheid)",
-            "CH8: Patroongrootte (0-255 = Groot -> klein)",
-            "CH9: Rotatie Z (1-127 = Hoekselectie, 128-255 = Rotatiesnelheid)",
-            "CH10: Rotatie X (1-127 = Hoekselectie, 128-255 = Rotatiesnelheid)",
-            "CH11: Rotatie Y (1-127 = Hoekselectie, 128-255 = Rotatiesnelheid)",
-            "CH12: Horizontale beweging (1-127 = Positie, 128-255 = Bewegingssnelheid)",
-            "CH13: Verticale beweging (1-127 = Positie, 128-255 = Bewegingssnelheid)",
-            "CH14: Zoom (1-127 = Schaalgrootte, 128-255 = Zoomsnelheid)",
-            "CH15: Geleidelijk tekenen (1-255 = Tekensnelheid / scanlimiet)",
-            "CH16: X- / Y-golven (1-127 = X-golfsnelheid, 128-255 = Y-golfsnelheid)",
-        ),
-    },
-    "microspot": {
-        "naam": "Ayra ERO Micro Spot",
-        "trefwoorden": ("micro spot", "microspot", "ero micro"),
-        "kanalen": 8,
-        "indeling": (
-            "CH1: Pan-positie (000-255 = Min -> max)",
-            "CH2: Tilt-positie (000-255 = Min -> max)",
-            "CH3: Kleurenwiel (0-7 Wit, 16-23 R, 32-39 O, 48-55 Y, 64-71 G, 80-87 DB, 96-103 LB, 112-127 M, 128-255 Rainbow; SPLC tussenwaarden)",
-            "CH4: Gobowiel (0-7 Open, 8-63 Gobo 1-7, 64-127 Open/Gobo 1-7 shake, 128-255 Gobo scroll langzaam -> snel)",
-            "CH5: Shutter (0-7 Blackout, 8-15 Open, 16-131 Strobe, 140-181 Slow open/close fast, 190-231 Slow close/open fast, 240-247 Random)",
-            "CH6: LED Dimmer (000-255 = 0-100%)",
-            "CH7: Bewegingssnelheid (000-255 = Snelle beweging -> langzame beweging)",
-            "CH8: Diverse functies (0-199 Geen, 200-209 Reset na 3 sec, 210-239 Geen, 240-255 Geluidsgestuurd)",
-        ),
-    },
-    "laser1": {
-        "naam": "Laser1",
-        "trefwoorden": ("laser1", "laser 1"),
-        "kanalen": 11,
-        "indeling": (
-            "CH1 (Special / Mode): 0-30 = Uit/NO, 31-70 = AUTO, 71-110 = LED fade, 111-150 = Flash AUTO, 151-190 = DJ Sound, 191-230 = LED DJ Sound, 231-255 = Uit/NO",
-            "CH2 (Red laser 1): 000-255 = Dimmen / aansturing rode laser 1",
-            "CH3 (Red laser 2): 000-255 = Dimmen / aansturing rode laser 2",
-            "CH4 (Green laser): 000-255 = Dimmen / aansturing groene laser",
-            "CH5 (Blue laser): 000-255 = Dimmen / aansturing blauwe laser",
-            "CH6 (Motor speed): 000-255 = Snelheid van de scanmotor",
-            "CH7 (UV): 000-255 = UV-ledsterkte",
-            "CH8 (LED Red): 000-255 = Rood RGB-led",
-            "CH9 (LED Green): 000-255 = Groen RGB-led",
-            "CH10 (LED Blue): 000-255 = Blauw RGB-led",
-            "CH11 (Flash / Strobe): 000 = Uit (OFF), 001-004 = Aan (ON), 005-029 = Random flash, 030-255 = Flitssnelheid (langzaam -> snel)",
-        ),
-    },
-    "laser2": {
-        "naam": "Laser2",
-        "trefwoorden": ("laser2", "laser 2"),
-        "kanalen": 7,
-        "indeling": (
-            "CH1 (Special channel): 000-100 = Null, 101-150 = Sound mode, 151-200 = AUTO, 201-255 = Null",
-            "CH2 (Red 1): 000-255 = Rode laser 1",
-            "CH3 (Red 2): 000-255 = Rode laser 2",
-            "CH4 (Green): 000-255 = Groene laser",
-            "CH5 (Blue): 000-255 = Blauwe laser",
-            "CH6 (Strobe): 001-004 = Strobe aan, 005-029 = Random flicker, 030-255 = Flitssnelheid langzaam -> snel",
-            "CH7 (Pattern rotation speed): 000-255 = Rotatiesnelheid langzaam -> snel",
-        ),
-    },
-    "bar1": {
-        "naam": "Bar1",
-        "trefwoorden": ("bar1", "bar 1"),
-        "kanalen": 11,
-        "indeling": (
-            "CH1 (Moon Light): 0-255 = Master dimmer (moet open staan voor Moon kleuren)",
-            "CH2 (Moon Light): 0-255 = Rode intensiteit",
-            "CH3 (Moon Light): 0-255 = Groene intensiteit",
-            "CH4 (Moon Light): 0-255 = Blauwe intensiteit",
-            "CH5 (Moon Light): 0-255 = Witte intensiteit",
-            "CH6 (PAR Lights): 0-255 = Rode intensiteit",
-            "CH7 (PAR Lights): 0-255 = Groene intensiteit",
-            "CH8 (PAR Lights): 0-255 = Blauwe intensiteit",
-            "CH9 (PAR Lights): 0-255 = Witte intensiteit",
-            "CH10 (Laser): 0-63 = Uit, 64-127 = Rood + Motor, 128-197 = Groen + Motor, 198-255 = Rood & Groen + Motor",
-            "CH11 (White Strobe): 0-255 = Witte stroboscoop",
-        ),
-    },
-    "rook": {
-        "naam": "Rookmachine",
-        "trefwoorden": ("rookmachine", "rook", "smoke", "fog"),
-        "kanalen": 2,
-        "indeling": (
-            "CH1: Spray Fog (0-255 = Rookoutput)",
-            "CH2: Red LED (0-255 = Rode LED-intensiteit)",
-        ),
-    },
-})
 
 def laad_eigen_profielen():
     if os.path.exists(EIGEN_PROFIELEN_PAD):
@@ -208,6 +110,39 @@ def bewaar_eigen_profiel(code, profiel_dict):
     bestaand[code] = profiel_dict
     with open(EIGEN_PROFIELEN_PAD, "w", encoding="utf-8") as f:
         json.dump(bestaand, f, indent=2, ensure_ascii=False)
+def verwijder_eigen_profiel(apparaten):
+    if not os.path.exists(EIGEN_PROFIELEN_PAD):
+        print("\n-> Er zijn nog geen zelf opgeslagen profielen gevonden.")
+        return
+    try:
+        with open(EIGEN_PROFIELEN_PAD, "r", encoding="utf-8") as f:
+            bestaand = json.load(f)
+    except Exception:
+        bestaand = dict()
+    if not bestaand:
+        print("\n-> Er zijn geen zelf opgeslagen profielen om te verwijderen.")
+        return
+    codes = list(bestaand.keys())
+    print("\n=== Opgeslagen eigen profielen ===")
+    for idx, c in enumerate(codes, 1):
+        p = bestaand.get(c, dict())
+        print(f"  {idx}. [{c.upper()}] {p.get('naam')} ({p.get('kanalen')} kan.)")
+    print("  0. Annuleren")
+    keuze = input("Kies het nummer van het profiel om te verwijderen: ").strip()
+    if not keuze.isdigit() or int(keuze) == 0 or int(keuze) > len(codes):
+        print("-> Geannuleerd.")
+        return
+    gekozen_code = codes[int(keuze) - 1]
+    verwijderd_naam = bestaand.get(gekozen_code, dict()).get("naam", gekozen_code)
+    del bestaand[gekozen_code]
+    with open(EIGEN_PROFIELEN_PAD, "w", encoding="utf-8") as f:
+        json.dump(bestaand, f, indent=2, ensure_ascii=False)
+    PROFIELEN.pop(gekozen_code, None)
+    for app in apparaten:
+        if app.get("profiel") == gekozen_code:
+            app["profiel"] = None
+    print(f"-> Profiel '{verwijderd_naam}' ([{gekozen_code.upper()}]) is verwijderd.")
+
 GEMINI_KEY_PAD = "gemini_key.txt"
 
 def haal_gemini_key(vraag_indien_leeg=True):
@@ -515,7 +450,7 @@ def importeer_bestand(pad):
             delen = list(d.strip() for d in regel.split("|"))
             if len(delen) == 6 and delen[0].isdigit():
                 naam, kan, start, info = delen[1], int(delen[2]), int(delen[3]), delen[5]
-                if naam.lower() == "rookmachine" and start + kan - 1 == 512: rook_kan = kan
+                if naam.lower() == "rookmachine" and start + kan - 1 in (MAX_KANALEN, 512): rook_kan = kan
                 else:
                     match = re.search(r"\(Zelfde als (.+?)\)", info)
                     vast = start if "(Vast adres)" in info else None
@@ -540,8 +475,15 @@ def voeg_toe(apparaten, blok8=False):
     keuzes_txt = ", ".join(k.upper() for k in PROFIELEN)
     invoer = input(f"\nSoort lamp / exact model (sneltoetsen: {keuzes_txt}): ").strip()
     prof_code = vind_profiel_code(invoer) if invoer else None
+
+    if prof_code and invoer.lower() != prof_code:
+        p = PROFIELEN.get(prof_code)
+        bevestig = input(f"-> Lokaal profiel gevonden: {p.get('naam')} ({p.get('kanalen')} kan.). Is dit het juiste profiel? (j/n): ").strip().lower()
+        if bevestig not in ("j", "ja"):
+            prof_code = None
+
     if not prof_code and invoer:
-        if input(f"'{invoer}' staat nog niet lokaal. Online zoeken via OFL / Google AI? (j/n): ").strip().lower() in ("j", "ja"):
+        if input(f"'{invoer}' online zoeken via OFL / Google AI? (j/n): ").strip().lower() in ("j", "ja"):
             prof_code = zoek_online_profiel(invoer)
 
     if prof_code:
@@ -569,11 +511,12 @@ def voeg_toe(apparaten, blok8=False):
                 break
             print(f"Kies uit: {geldig}")
     else:
-        if kanalen is None: kanalen = vraag_getal(f"Aantal kanalen voor '{naam}': ", 512)
+        if kanalen is None: kanalen = vraag_getal(f"Aantal kanalen voor '{naam}': ", MAX_KANALEN)
         eigen = input(f"Startadres (Enter = automatisch {adres}): ").strip()
-        if eigen.isdigit() and 1 <= int(eigen) <= 512: vast_start = int(eigen)
+        if eigen.isdigit() and 1 <= int(eigen) <= MAX_KANALEN: vast_start = int(eigen)
     apparaten.append({"naam": naam, "kanalen": kanalen, "kopie_van": bron_obj, "vast_start": vast_start, "profiel": prof_code})
-    herbereken(apparaten, blok8)
+    if herbereken(apparaten, blok8) - 1 > MAX_KANALEN:
+        print(f"WAARSCHUWING: Totaal overschrijdt {MAX_KANALEN} kanalen!")
 
 def wijzig(apparaten, blok8=False):
     if not apparaten: return
@@ -583,6 +526,10 @@ def wijzig(apparaten, blok8=False):
     nieuwe_naam = input(f"Nieuwe naam (of {keuzes_txt}, Enter = '{app.get('naam')}'): ").strip()
     if nieuwe_naam:
         code = vind_profiel_code(nieuwe_naam)
+        if code and nieuwe_naam.lower() != code:
+            p = PROFIELEN.get(code)
+            if input(f"-> Lokaal profiel gevonden: {p.get('naam')} ({p.get('kanalen')} kan.). Juist profiel? (j/n): ").strip().lower() not in ("j", "ja"):
+                code = None
         if not code and input(f"'{nieuwe_naam}' online zoeken via OFL / Google AI? (j/n): ").strip().lower() in ("j", "ja"):
             code = zoek_online_profiel(nieuwe_naam)
         if code:
@@ -594,15 +541,15 @@ def wijzig(apparaten, blok8=False):
             app["profiel"] = None
     if app.get("kopie_van") is not None:
         if input("Adres loskoppelen en eigen adres geven? (j/n): ").strip().lower() in ("j", "ja"):
-            app["kopie_van"], app["kanalen"] = None, vraag_getal("Aantal kanalen: ", 512)
+            app["kopie_van"], app["kanalen"] = None, vraag_getal("Aantal kanalen: ", MAX_KANALEN)
     else:
         kan = input(f"Nieuw aantal kanalen (Enter = {app.get('kanalen')}): ").strip()
-        if kan.isdigit() and 1 <= int(kan) <= 512: app["kanalen"] = int(kan)
+        if kan.isdigit() and 1 <= int(kan) <= MAX_KANALEN: app["kanalen"] = int(kan)
     if app.get("kopie_van") is None:
         nieuw_start = input(f"Nieuw startadres (nu {app.get('start')}, getal = vast adres, 'auto' = automatisch, Enter = ongewijzigd): ").strip().lower()
         if nieuw_start == "auto": app["vast_start"] = None
-        elif nieuw_start.isdigit() and 1 <= int(nieuw_start) <= 512: app["vast_start"] = int(nieuw_start)
-    if herbereken(apparaten, blok8) - 1 > 512: print("WAARSCHUWING: Totaal overschrijdt 512 kanalen!")
+        elif nieuw_start.isdigit() and 1 <= int(nieuw_start) <= MAX_KANALEN: app["vast_start"] = int(nieuw_start)
+    if herbereken(apparaten, blok8) - 1 > MAX_KANALEN: print(f"WAARSCHUWING: Totaal overschrijdt {MAX_KANALEN} kanalen!")
 def verwijder(apparaten, blok8=False):
     if not apparaten: return
     idx = vraag_getal(f"\nWelk device verwijderen (1 t/m {len(apparaten)})? ", len(apparaten)) - 1
@@ -643,7 +590,7 @@ def kies_en_opslaan(overzicht, blok8=False):
 def main():
     laad_eigen_profielen()
     apparaten, rook_kan, blok8 = list(), 0, False
-    print("=== DMX Patchlijst Generator (8-kanaals Controller) ===")
+    print(f"=== DMX Patchlijst Generator (Max {MAX_KANALEN} kanalen / 8-kanaals Controller) ===")
     if input("Wil je een bestaande patchlijst (.txt) importeren? (j/n): ").strip().lower() in ("j", "ja"):
         pad = input("Bestandsnaam (Enter = dmx_patchlijst.txt): ").strip() or "dmx_patchlijst.txt"
         ingeladen, rook_kan, blok8 = importeer_bestand(pad)
@@ -656,17 +603,17 @@ def main():
         while True:
             voeg_toe(apparaten, blok8)
             if input("\nNog een device toevoegen? (j/n): ").strip().lower() not in ("j", "ja"): break
-        if input("\nRookmachine achteraan plaatsen? (j/n): ").strip().lower() in ("j", "ja"):
-            rook_kan = vraag_getal("Aantal kanalen rookmachine: ")
+        if input(f"\nRookmachine achteraan plaatsen (eindigend op {MAX_KANALEN})? (j/n): ").strip().lower() in ("j", "ja"):
+            rook_kan = vraag_getal("Aantal kanalen rookmachine: ", MAX_KANALEN)
     while True:
         adres = herbereken(apparaten, blok8)
         overzicht = list(apparaten)
         if rook_kan > 0:
-            r_start = 512 - rook_kan + 1
-            if r_start < adres: print(f"\nWAARSCHUWING: Geen ruimte voor rookmachine (overlap vanaf {r_start})!")
-            else: overzicht.append({"naam": "Rookmachine", "kanalen": rook_kan, "start": r_start, "eind": 512})
+            r_start = MAX_KANALEN - rook_kan + 1
+            if r_start < adres: print(f"\nWAARSCHUWING: Geen ruimte voor rookmachine (overlap vanaf {r_start} binnen max {MAX_KANALEN})!")
+            else: overzicht.append({"naam": "Rookmachine", "kanalen": rook_kan, "start": r_start, "eind": MAX_KANALEN})
         toon_overzicht(overzicht, blok8)
-        actie = input("\n1. Toevoegen  2. Aanpassen  3. Verwijderen  4. Rookmachine  5. Opslaan  6. Wissel 8-blok  7. Lijst weergeven  8. Verlaten  9. Volgorde wijzigen  10. Test Google AI\nKeuze: ").strip()
+        actie = input("\n1. Toevoegen  2. Aanpassen  3. Verwijderen  4. Rookmachine  5. Opslaan  6. Wissel 8-blok  7. Lijst weergeven  8. Verlaten  9. Volgorde wijzigen  10. Test Google AI  11. Profiel verwijderen\nKeuze: ").strip()
         if actie == "5":
             kies_en_opslaan(overzicht, blok8)
             break
@@ -685,7 +632,7 @@ def main():
         elif actie == "3":
             verwijder(apparaten, blok8)
         elif actie == "4":
-            rook_kan = vraag_getal("Aantal kanalen rookmachine: ") if input("Rookmachine gebruiken? (j/n): ").strip().lower() in ("j", "ja") else 0
+            rook_kan = vraag_getal("Aantal kanalen rookmachine: ", MAX_KANALEN) if input("Rookmachine gebruiken? (j/n): ").strip().lower() in ("j", "ja") else 0
         elif actie == "6":
             blok8 = not blok8
         elif actie == "7":
@@ -696,6 +643,8 @@ def main():
         elif actie == "10":
             test_google_ai()
             input("\nDruk op Enter om terug te gaan naar het menu...")
+        elif actie == "11":
+            verwijder_eigen_profiel(apparaten)
+            input("\nDruk op Enter om terug te gaan naar het menu...")
 
 main()
-

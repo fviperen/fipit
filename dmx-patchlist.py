@@ -4,6 +4,7 @@ from datetime import datetime
 
 MAX_KANALEN = 192
 EIGEN_PROFIELEN_PAD = "eigen_profielen.json"
+GEMINI_KEY_PAD = "gemini_key.txt"
 
 PROFIELEN = {
     "b6": {
@@ -87,7 +88,105 @@ PROFIELEN = {
         ),
     },
 }
-
+PROFIELEN.update({
+    "cube1": {
+        "naam": "Cube1 Laser",
+        "trefwoorden": ("cube1", "cube 1", "cube1 laser"),
+        "kanalen": 16,
+        "indeling": (
+            "CH1: Intensiteit (0 = Uit, 1-255 = 1-100% intensiteit)",
+            "CH2: Auto-snelheid / Audio (0-26 = Standaard auto, 27-127 = Langzaam -> snel, 128-255 = Audio-gevoeligheid)",
+            "CH3: Patroon- / Effectgroep (0-127 = Patroongroep 16/stap, 128-255 = Effectgroep 16/stap)",
+            "CH4: Patroon- / Effectselectie (0-4 = Blackout, 5-255 = Patroonkeuze 5/stap; Effectgroep: 0-1 alles, 2-255 effect)",
+            "CH5: Kleur (0-3 = Origineel, 4-31 = Vast, 32-43 = Kleurwissels, 44-239 = Flow-effecten, 240-255 = Geleidelijk tekenen)",
+            "CH6: Kleursnelheid (0-3 = Uit, 4-127 = Met de klok mee, 128-255 = Tegen de klok in)",
+            "CH7: Lijn- / Puntmodus (0-63 = Highlight lijnsnelheid, 64-127 = Lijnsnelheid, 128-255 = Puntsnelheid)",
+            "CH8: Patroongrootte (0-255 = Groot -> klein)",
+            "CH9: Rotatie Z (1-127 = Hoekselectie, 128-255 = Rotatiesnelheid)",
+            "CH10: Rotatie X (1-127 = Hoekselectie, 128-255 = Rotatiesnelheid)",
+            "CH11: Rotatie Y (1-127 = Hoekselectie, 128-255 = Rotatiesnelheid)",
+            "CH12: Horizontale beweging (1-127 = Positie, 128-255 = Bewegingssnelheid)",
+            "CH13: Verticale beweging (1-127 = Positie, 128-255 = Bewegingssnelheid)",
+            "CH14: Zoom (1-127 = Schaalgrootte, 128-255 = Zoomsnelheid)",
+            "CH15: Geleidelijk tekenen (1-255 = Tekensnelheid / scanlimiet)",
+            "CH16: X- / Y-golven (1-127 = X-golfsnelheid, 128-255 = Y-golfsnelheid)",
+        ),
+    },
+    "microspot": {
+        "naam": "Ayra ERO Micro Spot",
+        "trefwoorden": ("micro spot", "microspot", "ero micro"),
+        "kanalen": 8,
+        "indeling": (
+            "CH1: Pan-positie (000-255 = Min -> max)",
+            "CH2: Tilt-positie (000-255 = Min -> max)",
+            "CH3: Kleurenwiel (0-7 Wit, 16-23 R, 32-39 O, 48-55 Y, 64-71 G, 80-87 DB, 96-103 LB, 112-127 M, 128-255 Rainbow; SPLC tussenwaarden)",
+            "CH4: Gobowiel (0-7 Open, 8-63 Gobo 1-7, 64-127 Open/Gobo 1-7 shake, 128-255 Gobo scroll langzaam -> snel)",
+            "CH5: Shutter (0-7 Blackout, 8-15 Open, 16-131 Strobe, 140-181 Slow open/close fast, 190-231 Slow close/open fast, 240-247 Random)",
+            "CH6: LED Dimmer (000-255 = 0-100%)",
+            "CH7: Bewegingssnelheid (000-255 = Snelle beweging -> langzame beweging)",
+            "CH8: Diverse functies (0-199 Geen, 200-209 Reset na 3 sec, 210-239 Geen, 240-255 Geluidsgestuurd)",
+        ),
+    },
+    "laser1": {
+        "naam": "Laser1",
+        "trefwoorden": ("laser1", "laser 1"),
+        "kanalen": 11,
+        "indeling": (
+            "CH1 (Special / Mode): 0-30 = Uit/NO, 31-70 = AUTO, 71-110 = LED fade, 111-150 = Flash AUTO, 151-190 = DJ Sound, 191-230 = LED DJ Sound, 231-255 = Uit/NO",
+            "CH2 (Red laser 1): 000-255 = Dimmen / aansturing rode laser 1",
+            "CH3 (Red laser 2): 000-255 = Dimmen / aansturing rode laser 2",
+            "CH4 (Green laser): 000-255 = Dimmen / aansturing groene laser",
+            "CH5 (Blue laser): 000-255 = Dimmen / aansturing blauwe laser",
+            "CH6 (Motor speed): 000-255 = Snelheid van de scanmotor",
+            "CH7 (UV): 000-255 = UV-ledsterkte",
+            "CH8 (LED Red): 000-255 = Rood RGB-led",
+            "CH9 (LED Green): 000-255 = Groen RGB-led",
+            "CH10 (LED Blue): 000-255 = Blauw RGB-led",
+            "CH11 (Flash / Strobe): 000 = Uit (OFF), 001-004 = Aan (ON), 005-029 = Random flash, 030-255 = Flitssnelheid (langzaam -> snel)",
+        ),
+    },
+    "laser2": {
+        "naam": "Laser2",
+        "trefwoorden": ("laser2", "laser 2"),
+        "kanalen": 7,
+        "indeling": (
+            "CH1 (Special channel): 000-100 = Null, 101-150 = Sound mode, 151-200 = AUTO, 201-255 = Null",
+            "CH2 (Red 1): 000-255 = Rode laser 1",
+            "CH3 (Red 2): 000-255 = Rode laser 2",
+            "CH4 (Green): 000-255 = Groene laser",
+            "CH5 (Blue): 000-255 = Blauwe laser",
+            "CH6 (Strobe): 001-004 = Strobe aan, 005-029 = Random flicker, 030-255 = Flitssnelheid langzaam -> snel",
+            "CH7 (Pattern rotation speed): 000-255 = Rotatiesnelheid langzaam -> snel",
+        ),
+    },
+    "bar1": {
+        "naam": "Bar1",
+        "trefwoorden": ("bar1", "bar 1"),
+        "kanalen": 11,
+        "indeling": (
+            "CH1 (Moon Light): 0-255 = Master dimmer (moet open staan voor Moon kleuren)",
+            "CH2 (Moon Light): 0-255 = Rode intensiteit",
+            "CH3 (Moon Light): 0-255 = Groene intensiteit",
+            "CH4 (Moon Light): 0-255 = Blauwe intensiteit",
+            "CH5 (Moon Light): 0-255 = Witte intensiteit",
+            "CH6 (PAR Lights): 0-255 = Rode intensiteit",
+            "CH7 (PAR Lights): 0-255 = Groene intensiteit",
+            "CH8 (PAR Lights): 0-255 = Blauwe intensiteit",
+            "CH9 (PAR Lights): 0-255 = Witte intensiteit",
+            "CH10 (Laser): 0-63 = Uit, 64-127 = Rood + Motor, 128-197 = Groen + Motor, 198-255 = Rood & Groen + Motor",
+            "CH11 (White Strobe): 0-255 = Witte stroboscoop",
+        ),
+    },
+    "rook": {
+        "naam": "Rookmachine",
+        "trefwoorden": ("rookmachine", "rook", "smoke", "fog"),
+        "kanalen": 2,
+        "indeling": (
+            "CH1: Spray Fog (0-255 = Rookoutput)",
+            "CH2: Red LED (0-255 = Rode LED-intensiteit)",
+        ),
+    },
+})
 def laad_eigen_profielen():
     if os.path.exists(EIGEN_PROFIELEN_PAD):
         try:
@@ -110,6 +209,7 @@ def bewaar_eigen_profiel(code, profiel_dict):
     bestaand[code] = profiel_dict
     with open(EIGEN_PROFIELEN_PAD, "w", encoding="utf-8") as f:
         json.dump(bestaand, f, indent=2, ensure_ascii=False)
+
 def verwijder_eigen_profiel(apparaten):
     if not os.path.exists(EIGEN_PROFIELEN_PAD):
         print("\n-> Er zijn nog geen zelf opgeslagen profielen gevonden.")
@@ -143,8 +243,171 @@ def verwijder_eigen_profiel(apparaten):
             app["profiel"] = None
     print(f"-> Profiel '{verwijderd_naam}' ([{gekozen_code.upper()}]) is verwijderd.")
 
-GEMINI_KEY_PAD = "gemini_key.txt"
+def lees_pdf_tekst(pad):
+    for mod_naam in ("pypdf", "PyPDF2"):
+        try:
+            mod = __import__(mod_naam)
+            reader = mod.PdfReader(pad)
+            return "\n".join(page.extract_text() or "" for page in reader.pages)
+        except ImportError:
+            continue
+        except Exception as e:
+            print(f"-> Fout bij lezen PDF met {mod_naam}: {e}")
+            return ""
+    try:
+        import pdfplumber
+        with pdfplumber.open(pad) as pdf:
+            return "\n".join(page.extract_text() or "" for page in pdf.pages)
+    except ImportError:
+        print("-> Geen PDF-bibliotheek gevonden. Installeer eenmalig via terminal: pip install pypdf")
+    except Exception as e:
+        print(f"-> Fout bij lezen PDF met pdfplumber: {e}")
+    return ""
 
+def extraheer_chart_via_ai(ruwe_tekst, device_naam):
+    key = haal_gemini_key(vraag_indien_leeg=False)
+    if not key:
+        return list()
+    print("-> Google AI analyseert de PDF-tekst op DMX-kanalen...")
+    try:
+        endpoint, _ = vind_werkend_gemini_model(key)
+        modus_hint = input("Welke DMX-modus zoek je in de PDF? (bijv. '8CH' of Enter = standaard): ").strip()
+        prompt = (
+            f"Haal de DMX512 kanaalindeling voor '{device_naam}' {('(' + modus_hint + ')') if modus_hint else ''} uit onderstaande handleidingtekst. "
+            'Geef uitsluitend geldige JSON terug (geen markdown): {"indeling": ["CH1: functie (waarden)", "CH2: ..."]}.\n\n'
+            f"TEKST:\n{ruwe_tekst[:25000]}"
+        )
+        tekst = roep_gemini_aan(endpoint, key, prompt, timeout=20)
+        tekst = re.sub(r"^```json\s*|\s*```$", "", tekst).strip()
+        data = json.loads(tekst)
+        return list(str(x) for x in data.get("indeling", list()))
+    except Exception as e:
+        print(f"-> AI-analyse van PDF overgeslagen ({e}), terugvallen op tekstparser...")
+        return list()
+def parse_dmx_chart_tekst(ruwe_tekst):
+    lijnen = list(l.strip() for l in ruwe_tekst.splitlines() if l.strip())
+    if not lijnen:
+        return list()
+
+    # Controleer of het een CSV-tabel is (komma- of puntkomma-gescheiden: Ch, waarde, functie)
+    sep = "," if lijnen[0].count(",") >= 1 else (";" if lijnen[0].count(";") >= 1 else None)
+    if sep:
+        kaart = dict()
+        for rij in csv.reader(lijnen, delimiter=sep):
+            kolommen = list(k.strip() for k in rij)
+            if not kolommen or not kolommen[0]:
+                continue
+            m_ch = re.match(r"^(?:ch(?:annel|\.?)?\s*)?(\d+)$", kolommen[0], re.IGNORECASE)
+            if not m_ch:
+                continue  # Sla kopregel (bijv. "Ch, waarde, functie") over
+            ch_nr = int(m_ch.group(1))
+            if len(kolommen) >= 3:
+                waarde, functie = kolommen[1], ", ".join(k for k in kolommen[2:] if k)
+                stuk = f"{functie} ({waarde})" if (waarde and functie) else (functie or waarde)
+            elif len(kolommen) == 2:
+                stuk = kolommen[1]
+            else:
+                continue
+            kaart.setdefault(ch_nr, list()).append(stuk)
+
+        if kaart:
+            max_ch = max(kaart.keys())
+            return list(
+                f"CH{i}: {', '.join(kaart[i])}" if i in kaart else f"CH{i}: Reserved / No function"
+                for i in range(1, max_ch + 1)
+            )
+
+    # Fallback voor gewone tekstregels (bijv. "CH1: Dimmer" of "1 - Pan")
+    regels = list()
+    for s in lijnen:
+        m = re.match(r"^(?:ch(?:annel|\.?)?\s*)?(\d+)\s*[:\-\|\t;\.\)]+\s*(.+)$", s, re.IGNORECASE)
+        if m:
+            regels.append((int(m.group(1)), re.sub(r"\s+", " ", m.group(2)).strip()))
+        else:
+            m2 = re.match(r"^(?:ch(?:annel|\.?)?\s*)?(\d+)\s+(.+)$", s, re.IGNORECASE)
+            if m2:
+                regels.append((int(m2.group(1)), re.sub(r"\s+", " ", m2.group(2)).strip()))
+    if not regels:
+        return list()
+    regels.sort(key=lambda x: x[0])
+    max_ch = regels[-1][0]
+    kaart_txt = {nr: omschr for nr, omschr in regels}
+    return list(f"CH{i}: {kaart_txt.get(i, 'Reserved / No function')}" for i in range(1, max_ch + 1))
+
+def importeer_dmx_chart_voor_device(apparaten, blok8=False):
+    if not apparaten:
+        print("\n-> Geen devices in de lijst om een DMX chart aan te koppelen.")
+        return
+    idx = vraag_getal(f"\nAan welk device wil je een DMX chart koppelen (1 t/m {len(apparaten)})? ", len(apparaten)) - 1
+    app = apparaten[idx]
+    print(f"\n=== DMX Chart importeren voor: {app.get('naam')} ===")
+    keuze = input("Bron kiezen:\n  1. Tekst plakken in terminal\n  2. Bestand inlezen (.pdf / .txt / .csv / .json)\nKeuze (Enter = 1): ").strip() or "1"
+    ruwe_tekst, is_pdf = "", False
+    if keuze == "2":
+        pad = input("Bestandsnaam of pad (bijv. handleiding.pdf of chart.txt): ").strip().strip('"').strip("'")
+        if not os.path.exists(pad):
+            print(f"-> Bestand '{pad}' niet gevonden.")
+            return
+        if pad.lower().endswith(".pdf"):
+            is_pdf = True
+            ruwe_tekst = lees_pdf_tekst(pad)
+            if not ruwe_tekst.strip():
+                print("-> Kon geen tekst uit de PDF lezen (mogelijk een gescande afbeelding-PDF of pypdf ontbreekt).")
+                return
+        else:
+            with open(pad, "r", encoding="utf-8", errors="ignore") as f:
+                ruwe_tekst = f.read()
+    else:
+        print("Plak de DMX-kanaaltabel hieronder. Typ 'KLAAR' op een nieuwe regel als je klaar bent:")
+        lijnen = list()
+        while True:
+            regel = input()
+            if regel.strip().upper() == "KLAAR":
+                break
+            lijnen.append(regel)
+        ruwe_tekst = "\n".join(lijnen)
+
+    indeling = list()
+    if is_pdf:
+        indeling = extraheer_chart_via_ai(ruwe_tekst, app.get("naam"))
+    if not indeling:
+        try:
+            json_data = json.loads(ruwe_tekst)
+            if isinstance(json_data, dict) and "indeling" in json_data:
+                indeling = list(str(x) for x in json_data["indeling"])
+            elif isinstance(json_data, list):
+                indeling = list(str(x) for x in json_data)
+        except Exception:
+            indeling = parse_dmx_chart_tekst(ruwe_tekst)
+
+    if not indeling:
+        print("-> Kon geen geldige kanalen herkennen uit het bestand of de tekst.")
+        return
+
+    print(f"\n-> {len(indeling)} kanalen herkend:")
+    for r in indeling:
+        print(f"   {r}")
+
+    if input("\nDit profiel opslaan en koppelen aan het device? (j/n): ").strip().lower() not in ("j", "ja"):
+        print("-> Geannuleerd.")
+        return
+
+    prof_naam = input(f"Naam voor dit profiel (Enter = '{app.get('naam')}'): ").strip() or app.get("naam")
+    code = re.sub(r"[^a-z0-9]", "", prof_naam.lower())[:16] or "chart_dev"
+    profiel = {"naam": prof_naam, "trefwoorden": list((prof_naam.lower(), app.get("naam").lower())), "kanalen": len(indeling), "indeling": indeling}
+    bewaar_eigen_profiel(code, profiel)
+
+    app["profiel"] = code
+    if app.get("kopie_van") is None:
+        app["kanalen"] = len(indeling)
+    for volger in apparaten:
+        if volger.get("kopie_van") is app:
+            volger["profiel"] = code
+            volger["kanalen"] = len(indeling)
+
+    if herbereken(apparaten, blok8) - 1 > MAX_KANALEN:
+        print(f"WAARSCHUWING: Totaal overschrijdt {MAX_KANALEN} kanalen!")
+    print(f"-> Profiel '{prof_naam}' ({len(indeling)} kan.) opgeslagen en gekoppeld aan '{app.get('naam')}'!")
 def haal_gemini_key(vraag_indien_leeg=True):
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key and os.path.exists(GEMINI_KEY_PAD):
@@ -290,7 +553,6 @@ def zoek_online_profiel(zoekterm):
     except Exception:
         pass
     return vraag_google_ai_profiel(zoekterm)
-
 def vind_profiel_code(naam):
     laag = naam.lower().strip()
     if laag in PROFIELEN: return laag
@@ -354,6 +616,7 @@ def herbereken(apparaten, blok8=False):
                 adres = naar_blok_van_8(app["eind"] + 1) if blok8 else app["eind"] + 1
     apparaten.sort(key=lambda a: (a.get("start"), a.get("kopie_van") is not None))
     return adres
+
 def bouw_kanaal_uitleg(overzicht):
     regels = list(("", "KANAALINDELING & SCHUIFREGELAARS PER DEVICE:", "-" * 95))
     for idx, app in enumerate(overzicht, 1):
@@ -613,11 +876,11 @@ def main():
             if r_start < adres: print(f"\nWAARSCHUWING: Geen ruimte voor rookmachine (overlap vanaf {r_start} binnen max {MAX_KANALEN})!")
             else: overzicht.append({"naam": "Rookmachine", "kanalen": rook_kan, "start": r_start, "eind": MAX_KANALEN})
         toon_overzicht(overzicht, blok8)
-        actie = input("\n1. Toevoegen  2. Aanpassen  3. Verwijderen  4. Rookmachine  5. Opslaan  6. Wissel 8-blok  7. Lijst weergeven  8. Verlaten  9. Volgorde wijzigen  10. Test Google AI  11. Profiel verwijderen\nKeuze: ").strip()
+        actie = input("\n1. Toevoegen  2. Aanpassen  3. Verwijderen  4. Rookmachine  5. Opslaan  6. Wissel 8-blok  7. Lijst weergeven  8. Import DMX chart  9. Volgorde wijzigen  10. Test Google AI  11. Profiel verwijderen  12. Verlaten\nKeuze: ").strip()
         if actie == "5":
             kies_en_opslaan(overzicht, blok8)
             break
-        elif actie == "8":
+        elif actie == "12":
             keuze_exit = input("Wil je eerst opslaan voor je afsluit? (j = ja / n = nee / a = annuleren): ").strip().lower()
             if keuze_exit in ("j", "ja"):
                 kies_en_opslaan(overzicht, blok8)
@@ -646,5 +909,9 @@ def main():
         elif actie == "11":
             verwijder_eigen_profiel(apparaten)
             input("\nDruk op Enter om terug te gaan naar het menu...")
+        elif actie == "8":
+            importeer_dmx_chart_voor_device(apparaten, blok8)
+            input("\nDruk op Enter om terug te gaan naar het menu...")
 
 main()
+

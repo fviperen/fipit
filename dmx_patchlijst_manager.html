@@ -337,9 +337,14 @@
           <div>
             <label for="geminiKeyInput" class="block text-xs font-medium text-slate-300 mb-1">Gemini API-key</label>
             <div class="flex gap-2">
-              <input id="geminiKeyInput" type="password" placeholder="AIza..." class="flex-1 bg-console-950 border border-console-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-cyan-500" />
+              <input id="geminiKeyInput" type="password" placeholder="AIza..." autocomplete="off" class="flex-1 bg-console-950 border border-console-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-cyan-500" />
               <button onclick="bewaarGeminiKey()" class="px-4 py-2 rounded-xl bg-console-800 hover:bg-console-700 text-slate-200 border border-console-600 text-xs font-semibold transition">Opslaan</button>
             </div>
+            <label class="mt-2 flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none">
+              <input id="onthoudKeyToggle" type="checkbox" class="rounded border-console-600 bg-console-950 text-cyan-500 focus:ring-cyan-500" />
+              <span>Onthoud key permanent in deze browser (<code class="text-slate-300">localStorage</code>). Uitgevinkt = alleen deze sessie (<code class="text-slate-300">sessionStorage</code>).</span>
+            </label>
+            <p class="mt-2 text-[11px] text-amber-300/80">Tip: beperk je API-key in Google Cloud / AI Studio tot jouw eigen domein (HTTP referrer) en de Gemini API.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 pt-1">
             <button onclick="testGoogleAI()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition">Test verbinding</button>
@@ -627,7 +632,11 @@
         if (rData) rookKan = parseInt(JSON.parse(rData), 10) || 0;
         const aData = localStorage.getItem(STORAGE_KEY_PATCH);
         if (aData) apparaten = JSON.parse(aData) || [];
-        const gKey = localStorage.getItem(STORAGE_KEY_GEMINI);
+        const gKeyLocal = localStorage.getItem(STORAGE_KEY_GEMINI);
+        const gKeySession = sessionStorage.getItem(STORAGE_KEY_GEMINI);
+        const gKey = gKeyLocal || gKeySession;
+        const onthoudToggle = document.getElementById("onthoudKeyToggle");
+        if (onthoudToggle) onthoudToggle.checked = Boolean(gKeyLocal);
         if (gKey && document.getElementById("geminiKeyInput")) {
           document.getElementById("geminiKeyInput").value = gKey;
         }
@@ -917,7 +926,7 @@
               <button onclick="verplaatsApparaat(${idx}, 1)" ${idx === apparaten.length - 1 ? "disabled" : ""} class="p-1.5 rounded-lg bg-console-800 hover:bg-console-700 disabled:opacity-30 text-slate-300 transition" title="Omlaag">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
               </button>
-              <button onclick="verwijderApparaat('${app.id}')" class="p-1.5 rounded-lg bg-console-800 hover:bg-red-600/30 text-slate-400 hover:text-red-300 transition" title="Verwijderen">
+              <button onclick="verwijderApparaat('${safeId(app.id)}')" class="p-1.5 rounded-lg bg-console-800 hover:bg-red-600/30 text-slate-400 hover:text-red-300 transition" title="Verwijderen">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
               </button>
             </div>`;
@@ -927,7 +936,7 @@
         tr.innerHTML = `
           <td class="py-3 px-4 font-mono text-xs text-slate-400">${idx + 1}</td>
           <td class="py-3 px-4">
-            <button onclick="toggleDetail('${app.id}')" class="text-left group flex items-center gap-2">
+            <button onclick="toggleDetail('${safeId(app.id)}')" class="text-left group flex items-center gap-2">
               <svg class="w-4 h-4 text-slate-500 group-hover:text-cyan-400 transition-transform ${isOpen ? "rotate-90 text-cyan-400" : ""} no-print" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
               <span class="font-semibold text-white group-hover:text-cyan-300 transition">${escapeHtml(app.naam)}</span>
               ${badges}
@@ -1074,10 +1083,10 @@
             </ul>
           </div>
           <div class="mt-4 pt-3 border-t border-console-800 flex items-center justify-between">
-            <button onclick="snelToevoegenVanProfiel('${code}')" class="text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition">
+            <button onclick="snelToevoegenVanProfiel('${safeId(code)}')" class="text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition">
               + Toevoegen aan patch
             </button>
-            ${isEigen ? `<button onclick="verwijderEigenProfiel('${code}')" class="text-xs text-red-400 hover:text-red-300 transition">Verwijderen</button>` : `<span class="text-[10px] text-slate-500">Ingebouwd</span>`}
+            ${isEigen ? `<button onclick="verwijderEigenProfiel('${safeId(code)}')" class="text-xs text-red-400 hover:text-red-300 transition">Verwijderen</button>` : `<span class="text-[10px] text-slate-500">Ingebouwd</span>`}
           </div>
         `;
         grid.appendChild(card);
@@ -1387,6 +1396,10 @@
         return;
       }
       const code = naam.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16) || ("eigen_" + Date.now());
+      if (isVerbodenProfielCode(code)) {
+        toonToast("Ongeldige profielnaam.", "error");
+        return;
+      }
       eigenProfielen[code] = {
         naam,
         trefwoorden: [naam.toLowerCase()],
@@ -1420,10 +1433,15 @@
     function importeerTxtBestand(event) {
       const file = event.target.files[0];
       if (!file) return;
+      if (file.size > 1024 * 1024) {
+        toonToast("Bestand is te groot (maximaal 1 MB toegestaan).", "error");
+        event.target.value = "";
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (e) => {
         const tekst = String(e.target.result || "");
-        const regels = tekst.split(/\r?\n/);
+        const regels = tekst.split(/\r?\n/).slice(0, 500);
         let nieuwBlok8 = false;
         let nieuwRook = 0;
         const ruweRijen = [];
@@ -1518,15 +1536,15 @@
         toonToast("Voeg eerst apparaten toe om te exporteren.", "warning");
         return;
       }
-      // DYMO CSV: puntkomma-gescheiden met UTF-8 BOM
+      // DYMO CSV: puntkomma-gescheiden met UTF-8 BOM + bescherming tegen formula-injection
       const rijen = [["Device", "Startadres", "Kanalen", "Controller"]];
       overzicht.forEach((item) => {
         const startStr = `DMX ${String(item.start).padStart(3, "0")}`;
         rijen.push([
-          `"${item.naam.replace(/"/g, '""')}"`,
+          `"${csvVeilig(item.naam).replace(/"/g, '""')}"`,
           startStr,
           `${item.kanalen} kan.`,
-          `"${formatteerPosities(item.start, item.eind)}"`
+          `"${csvVeilig(formatteerPosities(item.start, item.eind))}"`
         ]);
       });
       const csv = "\uFEFF" + rijen.map(r => r.join(";")).join("\n");
@@ -1537,14 +1555,28 @@
     // =========================================================================
     // 8. GOOGLE AI (GEMINI) VERBINDINGSTEST & PROFIEL ZOEKEN
     // =========================================================================
+    function slaGeminiKeyOp(key) {
+      const onthoud = Boolean(document.getElementById("onthoudKeyToggle")?.checked);
+      localStorage.removeItem(STORAGE_KEY_GEMINI);
+      sessionStorage.removeItem(STORAGE_KEY_GEMINI);
+      if (!key) return;
+      if (onthoud) {
+        localStorage.setItem(STORAGE_KEY_GEMINI, key);
+      } else {
+        sessionStorage.setItem(STORAGE_KEY_GEMINI, key);
+      }
+    }
+
     function bewaarGeminiKey() {
       const key = document.getElementById("geminiKeyInput").value.trim();
-      localStorage.setItem(STORAGE_KEY_GEMINI, key);
-      toonToast(key ? "Gemini API-key lokaal opgeslagen." : "Gemini API-key gewist.", "info");
+      slaGeminiKeyOp(key);
+      const onthoud = Boolean(document.getElementById("onthoudKeyToggle")?.checked);
+      toonToast(key ? `Gemini API-key opgeslagen (${onthoud ? "permanent" : "alleen deze sessie"}).` : "Gemini API-key gewist.", "info");
     }
 
     function verwijderGeminiKey() {
       localStorage.removeItem(STORAGE_KEY_GEMINI);
+      sessionStorage.removeItem(STORAGE_KEY_GEMINI);
       document.getElementById("geminiKeyInput").value = "";
       document.getElementById("aiStatusBox").classList.add("hidden");
       toonToast("Gemini API-key verwijderd.", "info");
@@ -1563,12 +1595,15 @@
         toonToast("Voer eerst een Gemini API-key in.", "warning");
         return;
       }
-      localStorage.setItem(STORAGE_KEY_GEMINI, key);
+      slaGeminiKeyOp(key);
       toonAiStatus("Verbinding testen...", true);
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(key)}`, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": key
+          },
           body: JSON.stringify({ contents: [{ parts: [{ text: "Antwoord met exact 1 woord: OK" }] }] })
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1588,9 +1623,12 @@
       toonAiStatus(`Google AI raadplegen voor '${zoekterm}'...`, true);
       try {
         const prompt = `Geef uitsluitend geldige JSON terug (geen markdown of uitleg) met de DMX512 kanaalindeling voor '${zoekterm}'. Formaat: {"naam": "Volledige modelnaam", "kanalen": aantal_int, "indeling": ["CH1: functie (waarden)", "CH2: ..."]}.`;
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(key)}`, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": key
+          },
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1598,14 +1636,18 @@
         let tekst = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
         tekst = tekst.replace(/^```json\s*|\s*```$/g, "").trim();
         const parsed = JSON.parse(tekst);
-        if (!parsed.indeling || !parsed.indeling.length) throw new Error("Geen kanalen ontvangen.");
-        const volNaam = parsed.naam || zoekterm;
+        if (!parsed || !Array.isArray(parsed.indeling) || parsed.indeling.length === 0 || parsed.indeling.length > MAX_KANALEN) {
+          throw new Error("Ongeldig schema of aantal kanalen ontvangen.");
+        }
+        const schoneIndeling = parsed.indeling.map(x => String(x || "").slice(0, 240));
+        const volNaam = String(parsed.naam || zoekterm).trim().slice(0, 100);
         const code = volNaam.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16) || ("ai_" + Date.now());
-        eigenProfielen[code] = { naam: volNaam, trefwoorden: [volNaam.toLowerCase(), zoekterm.toLowerCase()], kanalen: parsed.indeling.length, indeling: parsed.indeling };
+        if (isVerbodenProfielCode(code)) throw new Error("Ongeldige profielcode.");
+        eigenProfielen[code] = { naam: volNaam, trefwoorden: [volNaam.toLowerCase(), zoekterm.toLowerCase()], kanalen: schoneIndeling.length, indeling: schoneIndeling };
         slaOpInStorage();
         vulProfielDropdown();
         renderProfielenBibliotheek();
-        toonAiStatus(`Profiel '${volNaam}' (${parsed.indeling.length} kan.) gevonden en opgeslagen!`, true);
+        toonAiStatus(`Profiel '${volNaam}' (${schoneIndeling.length} kan.) gevonden en opgeslagen!`, true);
         toonToast(`'${volNaam}' toegevoegd aan bibliotheek!`, "success");
       } catch (e) {
         toonAiStatus(`Zoeken mislukt: ${e.message}`, false);
@@ -1629,7 +1671,21 @@
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function safeId(str) {
+      return String(str || "").replace(/[^a-zA-Z0-9_-]/g, "");
+    }
+
+    function isVerbodenProfielCode(code) {
+      return ["__proto__", "constructor", "prototype"].includes(String(code || "").toLowerCase());
+    }
+
+    function csvVeilig(str) {
+      const s = String(str ?? "");
+      return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
     }
 
     // =========================================================================

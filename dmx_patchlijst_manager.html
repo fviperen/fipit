@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="nl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DMX Patchlijst Manager — Universe 1</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            console: {
+              950: '#090b10',
+              900: '#0f131b',
+              800: '#161b26',
+              700: '#212838',
+              600: '#2e384e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Aangepaste scrollbar voor console-gevoel */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f131b; }
+    ::-webkit-scrollbar-thumb { background: #2e384e; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f4d6b; }
+
+    /* Fader track visualisatie */
+    .fader-track {
+      background: linear-gradient(to bottom, #0f131b 0%, #1e2536 50%, #0f131b 100%);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Nette print-CSS voor overzichtelijke PDF / papier uitdraai */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #111827 !important;
+        font-size: 11px !important;
+      }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .print-card {
+        background: #ffffff !important;
+        border: 1px solid #d1d5db !important;
+        box-shadow: none !important;
+        color: #111827 !important;
+      }
+      table { width: 100% !important; border-collapse: collapse !important; }
+      th, td {
+        border-bottom: 1px solid #e5e7eb !important;
+        color: #111827 !important;
+        padding: 6px 8px !important;
+      }
+      tr.detail-row { display: table-row !important; }
+      .badge-print {
+        border: 1px solid #9ca3af !important;
+        background: #f3f4f6 !important;
+        color: #111827 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-console-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Toast / Melding container (geen alert()) -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Header -->
+  <header class="bg-console-900/90 backdrop-blur border-b border-console-700 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+          <!-- Lichtconsole icoon -->
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            DMX Patchlijst Manager
+            <span class="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Universe 1</span>
+          </h1>
+          <p class="text-xs text-slate-400">Beheer &amp; genereer DMX512-adressen en schuifregelaar-posities (max. 192 kanalen)</p>
+        </div>
+      </div>
+
+      <!-- Snelacties & Export knoppen -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="laadVoorbeeldSetup()" class="px-3 py-2 rounded-lg text-xs font-medium bg-console-800 hover:bg-console-700 text-amber-300 border border-amber-500/30 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          Voorbeeld laden
+        </button>
+        <label class="px-3 py-2 rounded-lg text-xs font-medium bg-console-800 hover:bg-console-700 text-emerald-300 border border-emerald-500/30 transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Importeer .txt
+          <input type="file" accept=".txt" class="hidden" onchange="importeerTxtBestand(event)" />
+        </label>
+        <button onclick="exporteerTXT()" class="px-3 py-2 rounded-lg text-xs font-medium bg-console-800 hover:bg-console-700 text-slate-200 border border-console-600 transition">
+          Exporteer TXT
+        </button>
+        <button onclick="exporteerCSV()" class="px-3 py-2 rounded-lg text-xs font-medium bg-console-800 hover:bg-console-700 text-slate-200 border border-console-600 transition">
+          Exporteer CSV (DYMO)
+        </button>
+        <button onclick="window.print()" class="px-3 py-2 rounded-lg text-xs font-medium bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm shadow-cyan-500/30 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          Print / PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Print-only header -->
+  <div class="hidden print-only max-w-7xl mx-auto px-4 pt-4 pb-2 border-b border-gray-300 mb-4">
+    <h1 class="text-2xl font-bold text-black">DMX PATCHLIJST — UNIVERSE 1</h1>
+    <p id="printMeta" class="text-sm text-gray-600 mt-1"></p>
+  </div>
+
+  <!-- Hoofdcontent -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Status & Voortgangsbalk (192 kanalen) -->
+    <section class="bg-console-900 border border-console-700 rounded-2xl p-4 sm:p-5 print-card">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex-1">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-medium text-slate-300">Kanaalgebruik Universe 1</span>
+            <span id="kanaalTellerTekst" class="text-sm font-mono font-semibold text-cyan-400">0 / 192 kanalen in gebruik</span>
+          </div>
+          <div class="w-full h-3 bg-console-950 rounded-full overflow-hidden border border-console-700">
+            <div id="kanaalProgressBar" class="h-full bg-gradient-to-r from-cyan-500 to-indigo-500 transition-all duration-300 rounded-full" style="width: 0%"></div>
+          </div>
+          <div id="waarschuwingBanner" class="hidden mt-3 px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-xs font-medium flex items-center gap-2">
+            <svg class="w-4 h-4 shrink-0 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+            <span id="waarschuwingTekst">Waarschuwing: Totaal aantal kanalen overschrijdt de limiet van 192!</span>
+          </div>
+        </div>
+
+        <!-- Toggle: Aansluitend vs Blokken van 8 -->
+        <div class="flex flex-wrap items-center gap-3 shrink-0 no-print">
+          <!-- Rookmachine achteraan -->
+          <div class="flex items-center gap-2.5 bg-console-800/80 border border-console-700 rounded-xl px-3.5 py-2">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="rookToggle" type="checkbox" onchange="toggleRookmachine()" class="rounded border-console-600 bg-console-950 text-cyan-500 focus:ring-cyan-500" />
+              <span class="text-xs font-semibold text-slate-200">Rookmachine (192)</span>
+            </label>
+            <input id="rookKanalenInput" type="number" min="1" max="16" value="2" onchange="wijzigRookKanalen()" class="w-12 bg-console-950 border border-console-700 rounded-lg px-2 py-1 text-xs font-mono text-center text-slate-100 focus:outline-none focus:border-cyan-500" title="Aantal kanalen rookmachine" />
+          </div>
+
+          <div class="flex items-center gap-3 bg-console-800/80 border border-console-700 rounded-xl px-4 py-2.5">
+            <div class="flex flex-col">
+              <span class="text-xs font-semibold text-slate-200">Adresseringsmodus</span>
+              <span id="modusLabel" class="text-[11px] text-cyan-400">Aansluitend doortellen</span>
+            </div>
+            <button id="blok8Toggle" type="button" role="switch" aria-checked="false" onclick="toggleBlok8()"
+              class="relative inline-flex h-6 w-11 items-center rounded-full bg-console-600 transition-colors focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 focus:ring-offset-console-900">
+              <span id="blok8Knob" class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform translate-x-1"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabs: Patchlijst vs Visuele DMX Controller vs Eigen Profielen vs Instellingen / AI -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-console-700 pb-3 no-print">
+      <nav class="flex flex-wrap gap-2" aria-label="Tabs">
+        <button onclick="wisselTab('patchlijst')" id="tabBtn-patchlijst" class="px-4 py-2 rounded-xl text-sm font-semibold transition bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+          Patchlijst
+        </button>
+        <button onclick="wisselTab('controller')" id="tabBtn-controller" class="px-4 py-2 rounded-xl text-sm font-medium transition bg-console-800 text-slate-400 hover:text-slate-200 border border-console-700">
+          8-Kanaals Controller (24 Pagina's)
+        </button>
+        <button onclick="wisselTab('profielen')" id="tabBtn-profielen" class="px-4 py-2 rounded-xl text-sm font-medium transition bg-console-800 text-slate-400 hover:text-slate-200 border border-console-700">
+          Eigen Profielen &amp; Import (<span id="profielAantalBadge">12</span>)
+        </button>
+        <button onclick="wisselTab('instellingen')" id="tabBtn-instellingen" class="px-4 py-2 rounded-xl text-sm font-medium transition bg-console-800 text-slate-400 hover:text-slate-200 border border-console-700">
+          Instellingen / AI-koppeling
+        </button>
+      </nav>
+
+      <button onclick="wisAllesBevestig()" class="text-xs text-slate-400 hover:text-red-400 transition px-2 py-1">
+        Patchlijst leegmaken
+      </button>
+    </div>
+
+    <!-- TAB 1: PATCHLIJST & BEHEER -->
+    <div id="tabContent-patchlijst" class="space-y-6">
+      <!-- Apparaat toevoegen formulier -->
+      <section class="bg-console-900 border border-console-700 rounded-2xl p-4 sm:p-5 no-print">
+        <h2 class="text-sm font-semibold text-white mb-4 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+          Apparaat toevoegen aan patchlijst
+        </h2>
+        <form id="addDeviceForm" onsubmit="voegApparaatToe(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+          <div class="lg:col-span-3">
+            <label for="profielSelect" class="block text-xs font-medium text-slate-400 mb-1">Profiel kiezen</label>
+            <select id="profielSelect" onchange="opProfielKeuze()" class="w-full bg-console-950 border border-console-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-cyan-500 transition">
+              <!-- Gevuld door JS -->
+            </select>
+          </div>
+          <div class="lg:col-span-3">
+            <label for="appNaam" class="block text-xs font-medium text-slate-400 mb-1">Apparaatnaam</label>
+            <input id="appNaam" type="text" placeholder="bijv. Ayra Burst 6 Links" required class="w-full bg-console-950 border border-console-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition" />
+          </div>
+          <div class="lg:col-span-1">
+            <label for="appKanalen" class="block text-xs font-medium text-slate-400 mb-1">Kanalen</label>
+            <input id="appKanalen" type="number" min="1" max="192" value="8" required class="w-full bg-console-950 border border-console-700 rounded-xl px-3 py-2.5 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500 transition" />
+          </div>
+          <div class="lg:col-span-2">
+            <label for="kopieVanSelect" class="block text-xs font-medium text-slate-400 mb-1">Kopie van (optioneel)</label>
+            <select id="kopieVanSelect" onchange="opKopieKeuze()" class="w-full bg-console-950 border border-console-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-cyan-500 transition">
+              <option value="">Geen kopie (eigen adres)</option>
+            </select>
+          </div>
+          <div class="lg:col-span-1">
+            <label for="vastStart" class="block text-xs font-medium text-slate-400 mb-1" title="Optioneel vast startadres">Vast adres</label>
+            <input id="vastStart" type="number" min="1" max="192" placeholder="Auto" class="w-full bg-console-950 border border-console-700 rounded-xl px-3 py-2.5 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition" />
+          </div>
+          <div class="lg:col-span-2">
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white text-sm font-semibold shadow-lg shadow-cyan-500/20 transition flex items-center justify-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              Toevoegen
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Patchlijst Tabel -->
+      <section class="bg-console-900 border border-console-700 rounded-2xl overflow-hidden print-card">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-console-700 flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-white">Overzichtstabel (<span id="deviceCount">0</span> apparaten)</h2>
+          <button onclick="toggleAlleDetails()" class="text-xs text-cyan-400 hover:text-cyan-300 font-medium no-print">
+            Alle kanalen in/uitklappen
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-console-800/70 text-[11px] uppercase tracking-wider text-slate-400 border-b border-console-700">
+                <th class="py-3 px-4 w-12">NR</th>
+                <th class="py-3 px-4">Apparaat</th>
+                <th class="py-3 px-3 text-center w-20">KAN</th>
+                <th class="py-3 px-3 text-center w-20">Start</th>
+                <th class="py-3 px-3 w-28">Bereik</th>
+                <th class="py-3 px-4">Controller Positie</th>
+                <th class="py-3 px-4 text-right no-print w-36">Acties</th>
+              </tr>
+            </thead>
+            <tbody id="patchTabelBody" class="divide-y divide-console-800 text-sm">
+              <!-- Gevuld door JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Lege staat -->
+        <div id="legeStaat" class="hidden py-12 px-4 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-console-800 border border-console-700 mx-auto flex items-center justify-center mb-3 text-slate-500">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/></svg>
+          </div>
+          <p class="text-slate-300 font-medium">Je patchlijst is nog leeg</p>
+          <p class="text-xs text-slate-500 mt-1">Voeg hierboven een apparaat toe of klik op <button onclick="laadVoorbeeldSetup()" class="text-amber-400 hover:underline font-medium">Voorbeeld laden</button>.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: VISUELE DMX CONTROLLER (FADERS) -->
+    <div id="tabContent-controller" class="hidden space-y-4 no-print">
+      <section class="bg-console-900 border border-console-700 rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div>
+            <h2 class="text-base font-semibold text-white">Visuele DMX Controller — 8 Schuiven per Pagina</h2>
+            <p class="text-xs text-slate-400">Selecteer een pagina (1 t/m 24) om direct te zien welke fader welk apparaat en kanaal aanstuurt.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="veranderPagina(-1)" class="p-2 rounded-lg bg-console-800 hover:bg-console-700 border border-console-600 text-slate-200 transition" title="Vorige pagina">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <div class="px-4 py-1.5 rounded-lg bg-console-950 border border-cyan-500/40 font-mono text-sm font-semibold text-cyan-300 min-w-[140px] text-center">
+              Pagina <span id="huidigePaginaNr">1</span> / 24
+            </div>
+            <button onclick="veranderPagina(1)" class="p-2 rounded-lg bg-console-800 hover:bg-console-700 border border-console-600 text-slate-200 transition" title="Volgende pagina">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Pagina snelknoppen (1-24) -->
+        <div id="paginaKnoppenGrid" class="grid grid-cols-6 sm:grid-cols-12 lg:grid-cols-24 gap-1.5 mb-6">
+          <!-- Gevuld door JS -->
+        </div>
+
+        <!-- 8 Faders Grid -->
+        <div id="fadersGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          <!-- Gevuld door JS -->
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 3: PROFIELEN BIBLIOTHEEK -->
+    <div id="tabContent-profielen" class="hidden space-y-4 no-print">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold text-white">DMX Profielen Bibliotheek</h2>
+          <p class="text-xs text-slate-400">Alle 12 ingebouwde profielen uit <code class="text-cyan-400">dmx-patchlist.py</code> plus je zelf geïmporteerde profielen.</p>
+        </div>
+        <button onclick="openChartModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition flex items-center gap-1.5 self-start sm:self-auto">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          Nieuw profiel / DMX Chart importeren
+        </button>
+      </div>
+      <div id="profielenGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Gevuld door JS -->
+      </div>
+    </div>
+
+    <!-- TAB 4: INSTELLINGEN / GOOGLE AI (GEMINI) -->
+    <div id="tabContent-instellingen" class="hidden space-y-6 no-print">
+      <section class="bg-console-900 border border-console-700 rounded-2xl p-5 max-w-2xl">
+        <h2 class="text-base font-semibold text-white mb-1">Google AI (Gemini) Verbinding</h2>
+        <p class="text-xs text-slate-400 mb-4">Optioneel: sla je eigen Gemini API-key lokaal in je browser (<code class="text-cyan-400">localStorage</code>) op om automatisch DMX-profielen te laten opzoeken.</p>
+        <div class="space-y-3">
+          <div>
+            <label for="geminiKeyInput" class="block text-xs font-medium text-slate-300 mb-1">Gemini API-key</label>
+            <div class="flex gap-2">
+              <input id="geminiKeyInput" type="password" placeholder="AIza..." class="flex-1 bg-console-950 border border-console-700 rounded-xl px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-cyan-500" />
+              <button onclick="bewaarGeminiKey()" class="px-4 py-2 rounded-xl bg-console-800 hover:bg-console-700 text-slate-200 border border-console-600 text-xs font-semibold transition">Opslaan</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button onclick="testGoogleAI()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition">Test verbinding</button>
+            <button onclick="verwijderGeminiKey()" class="px-3 py-2 rounded-xl bg-console-800 hover:bg-red-600/30 text-slate-400 hover:text-red-300 text-xs font-medium transition">Key wissen</button>
+          </div>
+          <div id="aiStatusBox" class="hidden mt-2 px-3 py-2.5 rounded-xl border text-xs font-mono"></div>
+        </div>
+      </section>
+
+      <section class="bg-console-900 border border-console-700 rounded-2xl p-5 max-w-2xl">
+        <h2 class="text-base font-semibold text-white mb-1">Profiel online zoeken (Google AI)</h2>
+        <p class="text-xs text-slate-400 mb-4">Voer een merk en model in (bijv. <em>"Showtec Phantom 50"</em>). Het profiel wordt direct toegevoegd aan je bibliotheek.</p>
+        <div class="flex gap-2">
+          <input id="aiZoekInput" type="text" placeholder="Merk &amp; modelnaam..." class="flex-1 bg-console-950 border border-console-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          <button onclick="zoekProfielViaAI()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">Zoek profiel</button>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- Modal: Eigen Profiel Importeren (DMX Chart Parser) -->
+  <div id="chartModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4 no-print">
+    <div class="bg-console-900 border border-console-700 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-console-700 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-white">Eigen DMX Profiel Importeren</h3>
+          <p class="text-xs text-slate-400">Plak een tekstuele of CSV DMX-chart. Deze wordt automatisch geparsed en opgeslagen in je browser.</p>
+        </div>
+        <button onclick="sluitChartModal()" class="p-1.5 rounded-lg hover:bg-console-800 text-slate-400 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto">
+        <div>
+          <label for="nieuwProfielNaam" class="block text-xs font-medium text-slate-300 mb-1">Naam van het profiel</label>
+          <input id="nieuwProfielNaam" type="text" placeholder="bijv. Eurolite LED PAR 64" class="w-full bg-console-950 border border-console-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="chartInput" class="block text-xs font-medium text-slate-300">Plak DMX-chart (tekst of CSV)</label>
+            <button type="button" onclick="vulChartVoorbeeld()" class="text-[11px] text-indigo-400 hover:underline">Voorbeeld invullen</button>
+          </div>
+          <textarea id="chartInput" rows="7" placeholder="Ondersteunde formaten:&#10;CH1: Dimmer (0-255 = 0-100%)&#10;CH2: Rood&#10;of CSV:&#10;1, 0-255, Rood&#10;2, 0-255, Groen" class="w-full bg-console-950 border border-console-700 rounded-xl px-3 py-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500"></textarea>
+        </div>
+        <div class="flex items-center justify-between">
+          <button type="button" onclick="parseChartPreview()" class="px-3.5 py-2 rounded-xl bg-console-800 hover:bg-console-700 text-cyan-300 border border-cyan-500/30 text-xs font-semibold transition">
+            Voorbeeld parseren
+          </button>
+          <span id="parsedCountLabel" class="text-xs text-slate-400 font-mono">0 kanalen herkend</span>
+        </div>
+        <div id="parsedPreviewBox" class="hidden bg-console-950 border border-console-700 rounded-xl p-3 max-h-40 overflow-y-auto space-y-1 text-xs font-mono text-slate-300"></div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-console-700 bg-console-800/50 flex justify-end gap-2">
+        <button onclick="sluitChartModal()" class="px-4 py-2 rounded-xl bg-console-800 hover:bg-console-700 text-slate-300 text-xs font-medium transition">Annuleren</button>
+        <button onclick="bewaarNieuwProfiel()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">Opslaan in bibliotheek</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTEN & INGEBOUWDE DMX-PROFIELEN (exact uit dmx-patchlist.py)
+    // =========================================================================
+    const MAX_KANALEN = 192;
+    const STORAGE_KEY_PATCH = 'dmx_patchlijst_apparaten_v1';
+    const STORAGE_KEY_BLOK8 = 'dmx_patchlijst_blok8_v1';
+    const STORAGE_KEY_PROFIELEN = 'dmx_eigen_profielen_v1';
+
+    const STANDAARD_PROFIELEN = {
+      b6: {
+        naam: "Ayra TDC Burst 6",
+        trefwoorden: ["burst 6", "burst6", "tdc burst", "b6"],
+        kanalen: 8,
+        indeling: [
+          "CH1: Master Dimmer (0 = Blackout, 1-255 = Dimmer)",
+          "CH2: Rood Dimmer (0 = Blackout, 1-255 = Dimmer)",
+          "CH3: Groen Dimmer (0 = Blackout, 1-255 = Dimmer)",
+          "CH4: Blauw Dimmer (0 = Blackout, 1-255 = Dimmer)",
+          "CH5: Strobe (0-15 = Uit, 16-255 = Langzaam -> Snel)",
+          "CH6: RGB Kleurenmix (0 = Uit, 1-255 = RGB color mixation)",
+          "CH7: Motor / Rotatie (0-127 = Positie, 128-255 = Heen/weer langzaam -> snel)",
+          "CH8: Sound Active (0-127 = Geluid uit, 128-255 = Geluid aan)",
+        ],
+      },
+      derby: {
+        naam: "Ayra TDC LED Derby",
+        trefwoorden: ["tdc led derby", "tdc derby", "ayra derby", "derby"],
+        kanalen: 5,
+        indeling: [
+          "CH1: Functie / Dimmer (0-7 = Uit, 8-190 = Dimmer 1-100%, 191-200 = 100%, 201-247 = Strobe, 248-255 = Stand alone)",
+          "CH2: Rood (0-255 = 0-100%)",
+          "CH3: Groen (0-255 = 0-100%)",
+          "CH4: Blauw (0-255 = 0-100%)",
+          "CH5: Motor (0-255 = 0° ~ 360°)",
+        ],
+      },
+      dmf4: {
+        naam: "Eurolite LED DMF-4 Hybrid Flower",
+        trefwoorden: ["dmf-4", "dmf4", "hybrid flower", "eurolite led dmf"],
+        kanalen: 7,
+        indeling: [
+          "CH1 (Flower 1): 0-9 = Uit, 10-19 = R, 20-29 = G, 30-39 = B, 40-49 = RG, 50-59 = RB, 60-69 = GB, 70-255 = RGB",
+          "CH2 (Flower 2): 0-9 = Uit, 10-19 = R, 20-29 = G, 30-39 = B, 40-49 = RG, 50-59 = RB, 60-69 = GB, 70-255 = RGB",
+          "CH3 (RGB Strobe): 0-9 = Uit, 10-255 = Strobe langzaam -> snel (0-100%)",
+          "CH4 (SMD 1): 0-255 = Dimmer wit SMD 1 (0-100%)",
+          "CH5 (SMD 2): 0-255 = Dimmer wit SMD 2 (0-100%)",
+          "CH6 (SMD Strobe): 0-9 = Uit, 10-255 = SMD Strobe langzaam -> snel (0-100%)",
+          "CH7 (Auto/Sound): 0-9 = Uit, 10-129 = Auto 1-4, 130-255 = Sound 1-4 (oplopende snelheid)",
+        ],
+      },
+      energetic: {
+        naam: "Showtec Energetic",
+        trefwoorden: ["energetic", "showtec energetic"],
+        kanalen: 9,
+        indeling: [
+          "CH1 (Programma's): 0-9 = Uit, 10-44 = All, 45-79 = LED/Strobe, 80-114 = LED/Laser, 115-149 = Laser/Strobe, 150-255 = Los",
+          "CH2 (Programmasnelheid, CH1 10-255): 0-250 = Langzaam -> snel, 251-255 = Geluidgestuurd",
+          "CH3 (Statische kleuren, CH1 0-9): 0-5 = Uit, 6-255 = Kleurencombinaties",
+          "CH4 (Stroboscoop, CH3 6-255): 0-5 = Uit, 6-255 = Flitsfrequentie laag -> hoog",
+          "CH5 (Motorrotatie): 0 = Uit, 1-127 = Motorindexering, 128-255 = Schudeffect langzaam -> snel",
+          "CH6 (Stroboscooppatronen): 0-9 = Uit, 10-255 = Patronen (langzaam -> snel)",
+          "CH7 (Laserkleuren): 0-9 = Uit, 10-49 = Rood, 50-89 = Groen, 90-129 = R+G, 130-255 = Knipper-/wisselstanden",
+          "CH8 (Stroboscooplaser): 0-9 = Uit, 10-254 = Flitsfrequentie laag -> hoog, 255 = Geluidgestuurd",
+          "CH9 (Laserrotatie, CH7 10-255): Rotatiesnelheid / richting laser",
+        ],
+      },
+      bbp90: {
+        naam: "BeamZ BBP90",
+        trefwoorden: ["bbp90", "bbp 90", "beamz bbp"],
+        kanalen: 7,
+        indeling: [
+          "CH1: Hoofddimmer (000-255 = Uit -> vol aan)",
+          "CH2: Rood (000-255 = Rode LED-intensiteit)",
+          "CH3: Groen (000-255 = Groene LED-intensiteit)",
+          "CH4: Blauw (000-255 = Blauwe LED-intensiteit)",
+          "CH5: UV (000-255 = UV-kanaal)",
+          "CH6: Stroboscoop (000-009 = Uit, 010-255 = Flitssnelheid traag -> rap)",
+          "CH7: Modus / Functie (000-050 = Uit, 051-250 = Vaste kleuren/sprongen/fades/pulsen, 251-255 = Muzieksturing)",
+        ],
+      },
+      uvbrick: {
+        naam: "Ayra UV LED Brick",
+        trefwoorden: ["uv led brick", "uv brick", "ayra uv"],
+        kanalen: 2,
+        indeling: [
+          "CH1: Dimmer 0-100% (000-255)",
+          "CH2: Strobe snelheid (000-255 = langzaam -> snel)",
+        ],
+      },
+      cube1: {
+        naam: "Cube1 Laser",
+        trefwoorden: ["cube1", "cube 1", "cube1 laser"],
+        kanalen: 16,
+        indeling: [
+          "CH1: Intensiteit (0 = Uit, 1-255 = 1-100% intensiteit)",
+          "CH2: Auto-snelheid / Audio (0-26 = Standaard auto, 27-127 = Langzaam -> snel, 128-255 = Audio-gevoeligheid)",
+          "CH3: Patroon- / Effectgroep (0-127 = Patroongroep 16/stap, 128-255 = Effectgroep 16/stap)",
+          "CH4: Patroon- / Effectselectie (0-4 = Blackout, 5-255 = Patroonkeuze 5/stap; Effectgroep: 0-1 alles, 2-255 effect)",
+          "CH5: Kleur (0-3 = Origineel, 4-31 = Vast, 32-43 = Kleurwissels, 44-239 = Flow-effecten, 240-255 = Geleidelijk tekenen)",
+          "CH6: Kleursnelheid (0-3 = Uit, 4-127 = Met de klok mee, 128-255 = Tegen de klok in)",
+          "CH7: Lijn- / Puntmodus (0-63 = Highlight lijnsnelheid, 64-127 = Lijnsnelheid, 128-255 = Puntsnelheid)",
+          "CH8: Patroongrootte (0-255 = Groot -> klein)",
+          "CH9: Rotatie Z (1-127 = Hoekselectie, 128-255 = Rotatiesnelheid)",
+          "CH10: Rotatie X (1-127 = Hoekselectie, 128-255 = Rotatiesnelheid)",
+          "CH11: Rotatie Y (1-127 = Hoekselectie, 128-255 = Rotatiesnelheid)",
+          "CH12: Horizontale beweging (1-127 = Positie, 128-255 = Bewegingssnelheid)",
+          "CH13: Verticale beweging (1-127 = Positie, 128-255 = Bewegingssnelheid)",
+          "CH14: Zoom (1-127 = Schaalgrootte, 128-255 = Zoomsnelheid)",
+          "CH15: Geleidelijk tekenen (1-255 = Tekensnelheid / scanlimiet)",
+          "CH16: X- / Y-golven (1-127 = X-golfsnelheid, 128-255 = Y-golfsnelheid)",
+        ],
+      },
+      microspot: {
+        naam: "Ayra ERO Micro Spot",
+        trefwoorden: ["micro spot", "microspot", "ero micro"],
+        kanalen: 8,
+        indeling: [
+          "CH1: Pan-positie (000-255 = Min -> max)",
+          "CH2: Tilt-positie (000-255 = Min -> max)",
+          "CH3: Kleurenwiel (0-7 Wit, 16-23 R, 32-39 O, 48-55 Y, 64-71 G, 80-87 DB, 96-103 LB, 112-127 M, 128-255 Rainbow; SPLC tussenwaarden)",
+          "CH4: Gobowiel (0-7 Open, 8-63 Gobo 1-7, 64-127 Open/Gobo 1-7 shake, 128-255 Gobo scroll langzaam -> snel)",
+          "CH5: Shutter (0-7 Blackout, 8-15 Open, 16-131 Strobe, 140-181 Slow open/close fast, 190-231 Slow close/open fast, 240-247 Random)",
+          "CH6: LED Dimmer (000-255 = 0-100%)",
+          "CH7: Bewegingssnelheid (000-255 = Snelle beweging -> langzame beweging)",
+          "CH8: Diverse functies (0-199 Geen, 200-209 Reset na 3 sec, 210-239 Geen, 240-255 Geluidsgestuurd)",
+        ],
+      },
+      laser1: {
+        naam: "Laser1",
+        trefwoorden: ["laser1", "laser 1"],
+        kanalen: 11,
+        indeling: [
+          "CH1 (Special / Mode): 0-30 = Uit/NO, 31-70 = AUTO, 71-110 = LED fade, 111-150 = Flash AUTO, 151-190 = DJ Sound, 191-230 = LED DJ Sound, 231-255 = Uit/NO",
+          "CH2 (Red laser 1): 000-255 = Dimmen / aansturing rode laser 1",
+          "CH3 (Red laser 2): 000-255 = Dimmen / aansturing rode laser 2",
+          "CH4 (Green laser): 000-255 = Dimmen / aansturing groene laser",
+          "CH5 (Blue laser): 000-255 = Dimmen / aansturing blauwe laser",
+          "CH6 (Motor speed): 000-255 = Snelheid van de scanmotor",
+          "CH7 (UV): 000-255 = UV-ledsterkte",
+          "CH8 (LED Red): 000-255 = Rood RGB-led",
+          "CH9 (LED Green): 000-255 = Groen RGB-led",
+          "CH10 (LED Blue): 000-255 = Blauw RGB-led",
+          "CH11 (Flash / Strobe): 000 = Uit (OFF), 001-004 = Aan (ON), 005-029 = Random flash, 030-255 = Flitssnelheid (langzaam -> snel)",
+        ],
+      },
+      laser2: {
+        naam: "Laser2",
+        trefwoorden: ["laser2", "laser 2"],
+        kanalen: 7,
+        indeling: [
+          "CH1 (Special channel): 000-100 = Null, 101-150 = Sound mode, 151-200 = AUTO, 201-255 = Null",
+          "CH2 (Red 1): 000-255 = Rode laser 1",
+          "CH3 (Red 2): 000-255 = Rode laser 2",
+          "CH4 (Green): 000-255 = Groene laser",
+          "CH5 (Blue): 000-255 = Blauwe laser",
+          "CH6 (Strobe): 001-004 = Strobe aan, 005-029 = Random flicker, 030-255 = Flitssnelheid langzaam -> snel",
+          "CH7 (Pattern rotation speed): 000-255 = Rotatiesnelheid langzaam -> snel",
+        ],
+      },
+      bar1: {
+        naam: "Bar1",
+        trefwoorden: ["bar1", "bar 1"],
+        kanalen: 11,
+        indeling: [
+          "CH1 (Moon Light): 0-255 = Master dimmer (moet open staan voor Moon kleuren)",
+          "CH2 (Moon Light): 0-255 = Rode intensiteit",
+          "CH3 (Moon Light): 0-255 = Groene intensiteit",
+          "CH4 (Moon Light): 0-255 = Blauwe intensiteit",
+          "CH5 (Moon Light): 0-255 = Witte intensiteit",
+          "CH6 (PAR Lights): 0-255 = Rode intensiteit",
+          "CH7 (PAR Lights): 0-255 = Groene intensiteit",
+          "CH8 (PAR Lights): 0-255 = Blauwe intensiteit",
+          "CH9 (PAR Lights): 0-255 = Witte intensiteit",
+          "CH10 (Laser): 0-63 = Uit, 64-127 = Rood + Motor, 128-197 = Groen + Motor, 198-255 = Rood & Groen + Motor",
+          "CH11 (White Strobe): 0-255 = Witte stroboscoop",
+        ],
+      },
+      rook: {
+        naam: "Rookmachine",
+        trefwoorden: ["rookmachine", "rook", "smoke", "fog"],
+        kanalen: 2,
+        indeling: [
+          "CH1: Spray Fog (0-255 = Rookoutput)",
+          "CH2: Red LED (0-255 = Rode LED-intensiteit)",
+        ],
+      },
+    };
+
+    // =========================================================================
+    // 2. APPLICATIE STATE
+    // =========================================================================
+    const STORAGE_KEY_ROOK = 'dmx_patchlijst_rook_v1';
+    const STORAGE_KEY_GEMINI = 'dmx_gemini_api_key_v1';
+    let eigenProfielen = {};
+    let apparaten = [];
+    let blok8 = false;
+    let rookKan = 0;
+    let huidigePagina = 1;
+    let openDetails = new Set(); // IDs van uitgeklapte apparaten
+    let laatsteParsedIndeling = [];
+
+    function getAlleProfielen() {
+      return { ...STANDAARD_PROFIELEN, ...eigenProfielen };
+    }
+
+    function slaOpInStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_PATCH, JSON.stringify(apparaten));
+        localStorage.setItem(STORAGE_KEY_BLOK8, JSON.stringify(blok8));
+        localStorage.setItem(STORAGE_KEY_ROOK, JSON.stringify(rookKan));
+        localStorage.setItem(STORAGE_KEY_PROFIELEN, JSON.stringify(eigenProfielen));
+      } catch (e) {
+        console.error("Fout bij opslaan in localStorage:", e);
+      }
+    }
+
+    function laadUitStorage() {
+      try {
+        const pData = localStorage.getItem(STORAGE_KEY_PROFIELEN);
+        if (pData) eigenProfielen = JSON.parse(pData) || {};
+        const bData = localStorage.getItem(STORAGE_KEY_BLOK8);
+        if (bData) blok8 = JSON.parse(bData) === true;
+        const rData = localStorage.getItem(STORAGE_KEY_ROOK);
+        if (rData) rookKan = parseInt(JSON.parse(rData), 10) || 0;
+        const aData = localStorage.getItem(STORAGE_KEY_PATCH);
+        if (aData) apparaten = JSON.parse(aData) || [];
+        const gKey = localStorage.getItem(STORAGE_KEY_GEMINI);
+        if (gKey && document.getElementById("geminiKeyInput")) {
+          document.getElementById("geminiKeyInput").value = gKey;
+        }
+      } catch (e) {
+        console.error("Fout bij laden uit localStorage:", e);
+      }
+    }
+
+    // =========================================================================
+    // 3. DMX REKENFUNCTIES (gebaseerd op dmx-patchlist.py)
+    // =========================================================================
+    function naarBlokVan8(adres) {
+      return ((adres - 1) % 8 === 0)
+        ? (Math.floor((adres - 1) / 8) * 8 + 1)
+        : ((Math.floor((adres - 1) / 8) + 1) * 8 + 1);
+    }
+
+    function kanaalNaarSchuif(kanaal, schuiven = 8) {
+      return {
+        pag: Math.floor((kanaal - 1) / schuiven) + 1,
+        schuif: ((kanaal - 1) % schuiven) + 1
+      };
+    }
+
+    function formatteerPosities(start, eind, schuiven = 8) {
+      const s = kanaalNaarSchuif(start, schuiven);
+      const e = kanaalNaarSchuif(eind, schuiven);
+      if (start === eind) return `Pag ${s.pag}: Schuif ${s.schuif}`;
+      if (s.pag === e.pag) return `Pag ${s.pag}: Schuif ${s.schuif} t/m ${e.schuif}`;
+      return `Pag ${s.pag} (Schuif ${s.schuif}) t/m Pag ${e.pag} (Schuif ${e.schuif})`;
+    }
+
+    function vindProfielCode(naam) {
+      const laag = (naam || "").toLowerCase().trim();
+      const alle = getAlleProfielen();
+      if (alle[laag]) return laag;
+      for (const [code, p] of Object.entries(alle)) {
+        if (p.naam.toLowerCase() && laag.includes(p.naam.toLowerCase())) return code;
+        if (Array.isArray(p.trefwoorden) && p.trefwoorden.some(t => laag.includes(t.toLowerCase()))) return code;
+      }
+      return null;
+    }
+
+    function haalKanaalRegels(item) {
+      const alle = getAlleProfielen();
+      const code = item.profiel || vindProfielCode(item.naam);
+      const kan = item.kanalen;
+      if (code && alle[code]) {
+        const regels = [...alle[code].indeling];
+        if (kan !== regels.length) {
+          return Array.from({ length: kan }, (_, i) => regels[i] || `CH${i + 1}: Extra kanaal (modus ${kan} kan.)`);
+        }
+        return regels;
+      }
+      const naamL = (item.naam || "").toLowerCase();
+      if (["rook", "smoke", "fog"].some(w => naamL.includes(w))) {
+        if (kan === 1) return ["CH1: Rookoutput / Volume (0-10 = Uit, 11-255 = Rook 1-100%)"];
+        if (kan === 2) return ["CH1: Spray Fog (0-255 = Rookoutput)", "CH2: Red LED (0-255 = Rode LED-intensiteit)"];
+      }
+      return Array.from({ length: kan }, (_, i) => `CH${i + 1}: DMX Kanaal ${i + 1} (geen merkspecifiek profiel gekoppeld)`);
+    }
+
+    function herbereken() {
+      let adres = 1;
+      let hoogsteEind = 0;
+
+      // Eerst alle primaire apparaten (geen kopie)
+      for (const app of apparaten) {
+        if (!app.kopieVanId) {
+          const start = app.vastStart ? Number(app.vastStart) : (blok8 ? naarBlokVan8(adres) : adres);
+          const kan = Number(app.kanalen) || 1;
+          app.start = start;
+          app.eind = start + kan - 1;
+          app.kopieNaam = null;
+          if (app.eind > hoogsteEind) hoogsteEind = app.eind;
+          adres = blok8 ? naarBlokVan8(app.eind + 1) : app.eind + 1;
+        }
+      }
+
+      // Daarna kopieën koppelen aan hun bron
+      for (const app of apparaten) {
+        if (app.kopieVanId) {
+          const bron = apparaten.find(a => a.id === app.kopieVanId && a.id !== app.id);
+          if (bron) {
+            app.start = bron.start;
+            app.kanalen = bron.kanalen;
+            app.eind = bron.eind;
+            app.kopieNaam = bron.naam;
+          } else {
+            // Bron is verwijderd -> maak los
+            app.kopieVanId = null;
+            app.kopieNaam = null;
+            const start = blok8 ? naarBlokVan8(adres) : adres;
+            app.start = start;
+            app.eind = start + app.kanalen - 1;
+            if (app.eind > hoogsteEind) hoogsteEind = app.eind;
+            adres = blok8 ? naarBlokVan8(app.eind + 1) : app.eind + 1;
+          }
+        }
+      }
+
+      return hoogsteEind;
+    }
+
+    function getOverzicht() {
+      const lijst = [...apparaten];
+      let rookOverlap = false;
+      if (rookKan > 0) {
+        const maxAppEind = apparaten.reduce((m, a) => Math.max(m, a.eind || 0), 0);
+        const rStart = MAX_KANALEN - rookKan + 1;
+        if (rStart <= maxAppEind) {
+          rookOverlap = true;
+        } else {
+          lijst.push({
+            id: "__rook_auto__",
+            naam: "Rookmachine",
+            profiel: "rook",
+            kanalen: rookKan,
+            start: rStart,
+            eind: MAX_KANALEN,
+            isAutoRook: true
+          });
+        }
+      }
+      return { overzicht: lijst, rookOverlap };
+    }
+
+    function vulProfielDropdown() {
+      const sel = document.getElementById("profielSelect");
+      const alle = getAlleProfielen();
+      const huidigeWaarde = sel.value;
+      sel.innerHTML = `<option value="__vrij__">Vrij apparaat (handmatig)</option>`;
+
+      for (const [code, p] of Object.entries(alle)) {
+        const isEigen = Boolean(eigenProfielen[code]);
+        const opt = document.createElement("option");
+        opt.value = code;
+        opt.textContent = `${p.naam} (${p.kanalen} kan.)${isEigen ? " ★" : ""}`;
+        sel.appendChild(opt);
+      }
+      if (huidigeWaarde && [...sel.options].some(o => o.value === huidigeWaarde)) {
+        sel.value = huidigeWaarde;
+      } else {
+        sel.value = "b6";
+        opProfielKeuze();
+      }
+      document.getElementById("profielAantalBadge").textContent = Object.keys(alle).length;
+    }
+
+    function opProfielKeuze() {
+      const code = document.getElementById("profielSelect").value;
+      const naamInput = document.getElementById("appNaam");
+      const kanInput = document.getElementById("appKanalen");
+      const alle = getAlleProfielen();
+
+      if (code === "__vrij__") {
+        naamInput.value = "";
+        kanInput.value = 4;
+        naamInput.focus();
+      } else if (alle[code]) {
+        naamInput.value = alle[code].naam;
+        kanInput.value = alle[code].kanalen;
+      }
+    }
+
+    function vulKopieDropdown() {
+      const sel = document.getElementById("kopieVanSelect");
+      sel.innerHTML = `<option value="">Geen kopie (eigen adres)</option>`;
+      for (const app of apparaten) {
+        if (!app.kopieVanId) {
+          const opt = document.createElement("option");
+          opt.value = app.id;
+          opt.textContent = `${app.naam} (Start ${app.start})`;
+          sel.appendChild(opt);
+        }
+      }
+    }
+
+    function opKopieKeuze() {
+      const kopieId = document.getElementById("kopieVanSelect").value;
+      const kanInput = document.getElementById("appKanalen");
+      const vastInput = document.getElementById("vastStart");
+      if (kopieId) {
+        const bron = apparaten.find(a => a.id === kopieId);
+        if (bron) {
+          kanInput.value = bron.kanalen;
+          kanInput.disabled = true;
+          vastInput.value = "";
+          vastInput.disabled = true;
+        }
+      } else {
+        kanInput.disabled = false;
+        vastInput.disabled = false;
+      }
+    }
+
+    function renderAlles() {
+      const hoogsteEind = herbereken();
+      slaOpInStorage();
+
+      // Update rookmachine UI
+      const rookToggle = document.getElementById("rookToggle");
+      const rookInput = document.getElementById("rookKanalenInput");
+      if (rookToggle) rookToggle.checked = rookKan > 0;
+      if (rookInput && rookKan > 0) rookInput.value = rookKan;
+
+      const { overzicht, rookOverlap } = getOverzicht();
+      const effectiefHoogste = overzicht.reduce((m, a) => Math.max(m, a.eind || 0), hoogsteEind);
+
+      // Print meta info
+      const nu = new Date();
+      const datumStr = `${String(nu.getDate()).padStart(2, '0')}-${String(nu.getMonth() + 1).padStart(2, '0')}-${nu.getFullYear()} ${String(nu.getHours()).padStart(2, '0')}:${String(nu.getMinutes()).padStart(2, '0')}`;
+      document.getElementById("printMeta").textContent = `Modus: ${blok8 ? "Blokken van 8 (Schuif 1)" : "Aansluitend doortellen"}  |  Gegenereerd op: ${datumStr}  |  Gebruikte kanalen: ${effectiefHoogste} / ${MAX_KANALEN}`;
+
+      // Voortgangsbalk
+      const perc = Math.min(100, Math.round((effectiefHoogste / MAX_KANALEN) * 100));
+      const bar = document.getElementById("kanaalProgressBar");
+      const teller = document.getElementById("kanaalTellerTekst");
+      const warn = document.getElementById("waarschuwingBanner");
+
+      teller.textContent = `${effectiefHoogste} / ${MAX_KANALEN} kanalen in gebruik (${perc}%)`;
+      bar.style.width = `${perc}%`;
+
+      if (rookOverlap) {
+        bar.className = "h-full bg-gradient-to-r from-red-500 to-rose-600 transition-all duration-300 rounded-full";
+        teller.className = "text-sm font-mono font-semibold text-red-400";
+        warn.classList.remove("hidden");
+        document.getElementById("waarschuwingTekst").textContent = `WAARSCHUWING: Geen ruimte voor rookmachine (${rookKan} kan., vanaf DMX ${MAX_KANALEN - rookKan + 1})!`;
+      } else if (effectiefHoogste > MAX_KANALEN) {
+        bar.className = "h-full bg-gradient-to-r from-red-500 to-rose-600 transition-all duration-300 rounded-full";
+        teller.className = "text-sm font-mono font-semibold text-red-400";
+        warn.classList.remove("hidden");
+        document.getElementById("waarschuwingTekst").textContent = `Waarschuwing: Je patchlijst gebruikt ${effectiefHoogste} kanalen en overschrijdt de limiet van ${MAX_KANALEN} kanalen met ${effectiefHoogste - MAX_KANALEN}!`;
+      } else if (effectiefHoogste > MAX_KANALEN * 0.85) {
+        bar.className = "h-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all duration-300 rounded-full";
+        teller.className = "text-sm font-mono font-semibold text-amber-400";
+        warn.classList.add("hidden");
+      } else {
+        bar.className = "h-full bg-gradient-to-r from-cyan-500 to-indigo-500 transition-all duration-300 rounded-full";
+        teller.className = "text-sm font-mono font-semibold text-cyan-400";
+        warn.classList.add("hidden");
+      }
+
+      document.getElementById("deviceCount").textContent = overzicht.length;
+      vulKopieDropdown();
+      renderPatchTabel(overzicht);
+      renderControllerView(overzicht);
+      renderProfielenBibliotheek();
+    }
+
+    function renderPatchTabel(overzichtLijst) {
+      const overzicht = overzichtLijst || getOverzicht().overzicht;
+      const tbody = document.getElementById("patchTabelBody");
+      const leeg = document.getElementById("legeStaat");
+      tbody.innerHTML = "";
+
+      if (overzicht.length === 0) {
+        leeg.classList.remove("hidden");
+        return;
+      }
+      leeg.classList.add("hidden");
+
+      overzicht.forEach((app, idx) => {
+        const isOpen = openDetails.has(app.id);
+        const bereik = app.start === app.eind ? `${app.start}` : `${app.start} t/m ${app.eind}`;
+        const pos = formatteerPosities(app.start, app.eind);
+        const overLimiet = app.eind > MAX_KANALEN;
+
+        let badges = "";
+        if (app.isAutoRook) {
+          badges += `<span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 badge-print">Achteraan (192)</span>`;
+        } else if (app.kopieNaam) {
+          badges += `<span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 badge-print">Kopie van ${escapeHtml(app.kopieNaam)}</span>`;
+        } else if (app.vastStart) {
+          badges += `<span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30 badge-print">Vast adres</span>`;
+        }
+        if (overLimiet) {
+          badges += `<span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-red-500/20 text-red-300 border border-red-500/30">Buiten 192!</span>`;
+        }
+
+        const actiesHtml = app.isAutoRook
+          ? `<span class="text-[11px] text-slate-500 italic">Via schakelaar</span>`
+          : `<div class="inline-flex items-center gap-1">
+              <button onclick="verplaatsApparaat(${idx}, -1)" ${idx === 0 ? "disabled" : ""} class="p-1.5 rounded-lg bg-console-800 hover:bg-console-700 disabled:opacity-30 text-slate-300 transition" title="Omhoog">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+              </button>
+              <button onclick="verplaatsApparaat(${idx}, 1)" ${idx === apparaten.length - 1 ? "disabled" : ""} class="p-1.5 rounded-lg bg-console-800 hover:bg-console-700 disabled:opacity-30 text-slate-300 transition" title="Omlaag">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </button>
+              <button onclick="verwijderApparaat('${app.id}')" class="p-1.5 rounded-lg bg-console-800 hover:bg-red-600/30 text-slate-400 hover:text-red-300 transition" title="Verwijderen">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>`;
+
+        const tr = document.createElement("tr");
+        tr.className = `hover:bg-console-800/50 transition ${overLimiet ? "bg-red-950/15" : ""}`;
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-mono text-xs text-slate-400">${idx + 1}</td>
+          <td class="py-3 px-4">
+            <button onclick="toggleDetail('${app.id}')" class="text-left group flex items-center gap-2">
+              <svg class="w-4 h-4 text-slate-500 group-hover:text-cyan-400 transition-transform ${isOpen ? "rotate-90 text-cyan-400" : ""} no-print" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              <span class="font-semibold text-white group-hover:text-cyan-300 transition">${escapeHtml(app.naam)}</span>
+              ${badges}
+            </button>
+          </td>
+          <td class="py-3 px-3 text-center font-mono text-xs text-slate-300">${app.kanalen}</td>
+          <td class="py-3 px-3 text-center font-mono text-sm font-bold text-cyan-400">${app.start}</td>
+          <td class="py-3 px-3 font-mono text-xs text-slate-300">${bereik}</td>
+          <td class="py-3 px-4 text-xs text-slate-300 font-medium">${pos}</td>
+          <td class="py-3 px-4 text-right no-print">${actiesHtml}</td>
+        `;
+        tbody.appendChild(tr);
+
+        // Uitklapbare detailrij met kanaalindeling
+        const detailTr = document.createElement("tr");
+        detailTr.className = `detail-row bg-console-950/60 ${isOpen ? "" : "hidden"}`;
+        const regels = haalKanaalRegels(app);
+        const regelsHtml = regels.map((lijn, offset) => {
+          const dmxCh = app.start + offset;
+          const ps = kanaalNaarSchuif(dmxCh);
+          return `
+            <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 py-1 px-2.5 rounded-lg hover:bg-console-900/80 text-xs font-mono">
+              <span class="text-cyan-400 font-semibold w-16 shrink-0">DMX ${String(dmxCh).padStart(3, " ")}</span>
+              <span class="text-amber-300/90 w-28 shrink-0">Pag ${ps.pag}: Schuif ${ps.schuif}</span>
+              <span class="text-slate-300 font-sans">${escapeHtml(lijn)}</span>
+            </div>
+          `;
+        }).join("");
+
+        detailTr.innerHTML = `
+          <td colspan="7" class="px-6 py-3 border-t border-console-800/80">
+            <div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold mb-1.5">
+              Kanaalindeling &amp; Schuifregelaars — ${escapeHtml(app.naam)}
+            </div>
+            <div class="space-y-0.5">${regelsHtml}</div>
+          </td>
+        `;
+        tbody.appendChild(detailTr);
+      });
+    }
+    function renderControllerView(overzichtLijst) {
+      const overzicht = overzichtLijst || getOverzicht().overzicht;
+      document.getElementById("huidigePaginaNr").textContent = huidigePagina;
+
+      // Bouw een lookup map van DMX-kanaal (1..192) -> info
+      const kanaalMap = {};
+      for (const app of overzicht) {
+        const regels = haalKanaalRegels(app);
+        regels.forEach((lijn, offset) => {
+          const dmxCh = app.start + offset;
+          if (!kanaalMap[dmxCh]) kanaalMap[dmxCh] = [];
+          kanaalMap[dmxCh].push({ appNaam: app.naam, lijn, isKopie: Boolean(app.kopieNaam) });
+        });
+      }
+
+      // Pagina snelknoppen 1..24
+      const knoppenGrid = document.getElementById("paginaKnoppenGrid");
+      knoppenGrid.innerHTML = "";
+      for (let p = 1; p <= 24; p++) {
+        const startCh = (p - 1) * 8 + 1;
+        const eindCh = p * 8;
+        let bezet = false;
+        for (let c = startCh; c <= eindCh; c++) {
+          if (kanaalMap[c]) { bezet = true; break; }
+        }
+        const actief = p === huidigePagina;
+        const btn = document.createElement("button");
+        btn.onclick = () => { huidigePagina = p; renderControllerView(); };
+        btn.className = `py-1.5 rounded-lg text-[11px] font-mono font-semibold border transition ${
+          actief
+            ? "bg-cyan-500 text-console-950 border-cyan-400 shadow-sm shadow-cyan-500/40"
+            : bezet
+              ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/40 hover:bg-indigo-500/30"
+              : "bg-console-950 text-slate-500 border-console-800 hover:text-slate-300"
+        }`;
+        btn.textContent = p;
+        knoppenGrid.appendChild(btn);
+      }
+
+      // 8 Faders voor huidige pagina
+      const fadersGrid = document.getElementById("fadersGrid");
+      fadersGrid.innerHTML = "";
+      const startCh = (huidigePagina - 1) * 8 + 1;
+
+      for (let s = 1; s <= 8; s++) {
+        const dmxCh = startCh + s - 1;
+        const infoLijst = kanaalMap[dmxCh] || [];
+        const isBezet = infoLijst.length > 0;
+        const eerste = infoLijst[0];
+
+        const card = document.createElement("div");
+        card.className = `rounded-xl border p-3 flex flex-col items-center text-center transition ${
+          isBezet
+            ? "bg-console-800/90 border-cyan-500/40 shadow-lg shadow-cyan-500/5"
+            : "bg-console-950/60 border-console-800 opacity-60"
+        }`;
+
+        card.innerHTML = `
+          <div class="w-full flex items-center justify-between text-[10px] font-mono mb-2">
+            <span class="px-1.5 py-0.5 rounded bg-console-950 text-slate-300 border border-console-700">S${s}</span>
+            <span class="${isBezet ? "text-cyan-400 font-bold" : "text-slate-600"}">DMX ${dmxCh}</span>
+          </div>
+          <!-- Visuele schuifregelaar -->
+          <div class="relative w-8 h-32 fader-track rounded-full flex items-center justify-center my-2 border border-console-700">
+            <div class="w-1 h-24 bg-console-950 rounded-full"></div>
+            <div class="absolute ${isBezet ? "bottom-12 bg-gradient-to-b from-cyan-300 to-cyan-600 border-cyan-200" : "bottom-3 bg-slate-600 border-slate-400"} w-10 h-5 rounded-md border shadow-md flex items-center justify-center">
+              <div class="w-6 h-0.5 bg-console-950/80 rounded"></div>
+            </div>
+          </div>
+          <div class="w-full mt-2 pt-2 border-t border-console-700/70 min-h-[72px] flex flex-col justify-start">
+            ${
+              isBezet
+                ? `<p class="text-[11px] font-semibold text-white leading-tight truncate" title="${escapeHtml(eerste.appNaam)}">${escapeHtml(eerste.appNaam)}</p>
+                   <p class="text-[10px] text-cyan-200/90 mt-1 line-clamp-3 leading-snug" title="${escapeHtml(eerste.lijn)}">${escapeHtml(eerste.lijn)}</p>
+                   ${infoLijst.length > 1 ? `<span class="mt-1 text-[9px] text-indigo-300">+${infoLijst.length - 1} gekoppeld</span>` : ""}`
+                : `<p class="text-[11px] text-slate-600 italic mt-2">Vrij kanaal</p>`
+            }
+          </div>
+        `;
+        fadersGrid.appendChild(card);
+      }
+    }
+
+    function renderProfielenBibliotheek() {
+      const grid = document.getElementById("profielenGrid");
+      grid.innerHTML = "";
+      const alle = getAlleProfielen();
+
+      for (const [code, p] of Object.entries(alle)) {
+        const isEigen = Boolean(eigenProfielen[code]);
+        const card = document.createElement("div");
+        card.className = "bg-console-900 border border-console-700 rounded-2xl p-4 flex flex-col justify-between";
+        card.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div>
+                <h3 class="text-sm font-semibold text-white">${escapeHtml(p.naam)}</h3>
+                <span class="text-[10px] font-mono text-slate-400">Code: ${escapeHtml(code.toUpperCase())}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shrink-0">${p.kanalen} kan.</span>
+            </div>
+            <ul class="space-y-1 mt-3 text-[11px] text-slate-300 max-h-40 overflow-y-auto pr-1">
+              ${p.indeling.map(r => `<li class="bg-console-950/60 px-2 py-1 rounded border border-console-800">${escapeHtml(r)}</li>`).join("")}
+            </ul>
+          </div>
+          <div class="mt-4 pt-3 border-t border-console-800 flex items-center justify-between">
+            <button onclick="snelToevoegenVanProfiel('${code}')" class="text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition">
+              + Toevoegen aan patch
+            </button>
+            ${isEigen ? `<button onclick="verwijderEigenProfiel('${code}')" class="text-xs text-red-400 hover:text-red-300 transition">Verwijderen</button>` : `<span class="text-[10px] text-slate-500">Ingebouwd</span>`}
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    // =========================================================================
+    // 5. ACTIES & EVENT HANDLERS
+    // =========================================================================
+    function voegApparaatToe(e) {
+      e.preventDefault();
+      const profCode = document.getElementById("profielSelect").value;
+      const naam = document.getElementById("appNaam").value.trim();
+      const kanalen = Math.max(1, Math.min(192, parseInt(document.getElementById("appKanalen").value, 10) || 1));
+      const kopieVanId = document.getElementById("kopieVanSelect").value || null;
+      const vastRaw = document.getElementById("vastStart").value.trim();
+      const vastStart = vastRaw ? Math.max(1, Math.min(192, parseInt(vastRaw, 10))) : null;
+
+      if (!naam) return;
+
+      const nieuw = {
+        id: "dev_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        naam,
+        profiel: profCode === "__vrij__" ? null : profCode,
+        kanalen,
+        kopieVanId,
+        vastStart: kopieVanId ? null : vastStart,
+        start: 1,
+        eind: kanalen
+      };
+
+      apparaten.push(nieuw);
+      renderAlles();
+      toonToast(`'${naam}' toegevoegd aan de patchlijst.`, "success");
+
+      // Reset alleen kopie/vast adres
+      document.getElementById("kopieVanSelect").value = "";
+      document.getElementById("vastStart").value = "";
+      opKopieKeuze();
+    }
+
+    function snelToevoegenVanProfiel(code) {
+      const p = getAlleProfielen()[code];
+      if (!p) return;
+      apparaten.push({
+        id: "dev_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        naam: p.naam,
+        profiel: code,
+        kanalen: p.kanalen,
+        kopieVanId: null,
+        vastStart: null,
+        start: 1,
+        eind: p.kanalen
+      });
+      renderAlles();
+      toonToast(`'${p.naam}' toegevoegd.`, "success");
+    }
+
+    function verwijderApparaat(id) {
+      const app = apparaten.find(a => a.id === id);
+      if (!app) return;
+      // Volgers/kopieën netjes overzetten zoals in dmx-patchlist.py
+      const volgers = apparaten.filter(a => a.kopieVanId === id);
+      if (volgers.length > 0) {
+        volgers[0].kopieVanId = null;
+        volgers[0].vastStart = app.vastStart || null;
+        for (let i = 1; i < volgers.length; i++) {
+          volgers[i].kopieVanId = volgers[0].id;
+        }
+      }
+      apparaten = apparaten.filter(a => a.id !== id);
+      openDetails.delete(id);
+      renderAlles();
+      toonToast(`'${app.naam}' verwijderd.`, "info");
+    }
+
+    function verplaatsApparaat(idx, richting) {
+      const nieuwIdx = idx + richting;
+      if (nieuwIdx < 0 || nieuwIdx >= apparaten.length) return;
+      const app = apparaten[idx];
+      if (app.vastStart) {
+        app.vastStart = null;
+        toonToast(`Vast adres van '${app.naam}' vrijgegeven zodat hij meebeweegt.`, "warning");
+      }
+      const temp = apparaten[idx];
+      apparaten[idx] = apparaten[nieuwIdx];
+      apparaten[nieuwIdx] = temp;
+      renderAlles();
+    }
+
+    function toggleRookmachine() {
+      const checked = document.getElementById("rookToggle").checked;
+      const kan = Math.max(1, Math.min(16, parseInt(document.getElementById("rookKanalenInput").value, 10) || 2));
+      rookKan = checked ? kan : 0;
+      renderAlles();
+    }
+
+    function wijzigRookKanalen() {
+      const checked = document.getElementById("rookToggle").checked;
+      if (checked) {
+        rookKan = Math.max(1, Math.min(16, parseInt(document.getElementById("rookKanalenInput").value, 10) || 2));
+        renderAlles();
+      }
+    }
+    function wisselTab(tab) {
+      ["patchlijst", "controller", "profielen", "instellingen"].forEach(t => {
+        const content = document.getElementById(`tabContent-${t}`);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        if (!content || !btn) return;
+        if (t === tab) {
+          content.classList.remove("hidden");
+          btn.className = "px-4 py-2 rounded-xl text-sm font-semibold transition bg-cyan-500/20 text-cyan-300 border border-cyan-500/40";
+        } else {
+          content.classList.add("hidden");
+          btn.className = "px-4 py-2 rounded-xl text-sm font-medium transition bg-console-800 text-slate-400 hover:text-slate-200 border border-console-700";
+        }
+      });
+    }
+
+    function toggleBlok8() {
+      blok8 = !blok8;
+      const btn = document.getElementById("blok8Toggle");
+      const knob = document.getElementById("blok8Knob");
+      const label = document.getElementById("modusLabel");
+      if (blok8) {
+        btn.setAttribute("aria-checked", "true");
+        btn.classList.replace("bg-console-600", "bg-cyan-600");
+        knob.classList.replace("translate-x-1", "translate-x-6");
+        label.textContent = "Blokken van 8 (Schuif 1)";
+      } else {
+        btn.setAttribute("aria-checked", "false");
+        btn.classList.replace("bg-cyan-600", "bg-console-600");
+        knob.classList.replace("translate-x-6", "translate-x-1");
+        label.textContent = "Aansluitend doortellen";
+      }
+      renderAlles();
+    }
+
+    function toggleDetail(id) {
+      if (openDetails.has(id)) openDetails.delete(id);
+      else openDetails.add(id);
+      renderPatchTabel();
+    }
+
+    function toggleAlleDetails() {
+      const { overzicht } = getOverzicht();
+      if (openDetails.size >= overzicht.length) {
+        openDetails.clear();
+      } else {
+        overzicht.forEach(a => openDetails.add(a.id));
+      }
+      renderPatchTabel(overzicht);
+    }
+
+    function veranderPagina(delta) {
+      huidigePagina = Math.max(1, Math.min(24, huidigePagina + delta));
+      renderControllerView();
+    }
+
+    function laadVoorbeeldSetup() {
+      apparaten = [
+        { id: "ex_1", naam: "Ayra TDC Burst 6 (Links)", profiel: "b6", kanalen: 8, kopieVanId: null, vastStart: null, start: 1, eind: 8 },
+        { id: "ex_2", naam: "Ayra TDC Burst 6 (Rechts)", profiel: "b6", kanalen: 8, kopieVanId: "ex_1", vastStart: null, start: 1, eind: 8 },
+        { id: "ex_3", naam: "Ayra TDC LED Derby", profiel: "derby", kanalen: 5, kopieVanId: null, vastStart: null, start: 9, eind: 13 },
+        { id: "ex_4", naam: "BeamZ BBP90", profiel: "bbp90", kanalen: 7, kopieVanId: null, vastStart: null, start: 14, eind: 20 },
+        { id: "ex_5", naam: "Ayra ERO Micro Spot", profiel: "microspot", kanalen: 8, kopieVanId: null, vastStart: null, start: 21, eind: 28 },
+      ];
+      rookKan = 2;
+      openDetails.clear();
+      renderAlles();
+      toonToast("Voorbeeldsetup geladen!", "success");
+    }
+
+    function wisAllesBevestig() {
+      if (apparaten.length === 0 && rookKan === 0) return;
+      apparaten = [];
+      rookKan = 0;
+      openDetails.clear();
+      renderAlles();
+      toonToast("Patchlijst is leeggemaakt.", "info");
+    }
+
+    function toonToast(bericht, type = "info") {
+      const container = document.getElementById("toastContainer");
+      if (!container) return;
+      const kleuren = {
+        success: "bg-emerald-950/90 border-emerald-500/40 text-emerald-200",
+        error: "bg-red-950/90 border-red-500/40 text-red-200",
+        warning: "bg-amber-950/90 border-amber-500/40 text-amber-200",
+        info: "bg-console-800/95 border-cyan-500/40 text-slate-200"
+      };
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur transition-all duration-300 ${kleuren[type] || kleuren.info}`;
+      el.textContent = bericht;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(8px)";
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 6. EIGEN PROFIEL MODAL & DMX CHART PARSER
+    // =========================================================================
+    function openChartModal() {
+      const modal = document.getElementById("chartModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function sluitChartModal() {
+      const modal = document.getElementById("chartModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function vulChartVoorbeeld() {
+      document.getElementById("nieuwProfielNaam").value = "Eurolite LED PAR 64";
+      document.getElementById("chartInput").value = [
+        "CH1: Master Dimmer (0-255 = 0-100%)",
+        "CH2: Rood (0-255)",
+        "CH3: Groen (0-255)",
+        "CH4: Blauw (0-255)",
+        "CH5: Strobe (0-10 = Uit, 11-255 = Langzaam -> Snel)"
+      ].join("\n");
+      parseChartPreview();
+    }
+
+    function parseDmxChartTekst(ruweTekst) {
+      const lijnen = ruweTekst.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lijnen.length) return [];
+
+      const sep = lijnen[0].includes(",") ? "," : (lijnen[0].includes(";") ? ";" : null);
+      if (sep) {
+        const kaart = {};
+        for (const lijn of lijnen) {
+          const kolommen = lijn.split(sep).map(k => k.trim());
+          if (!kolommen.length || !kolommen[0]) continue;
+          const mCh = kolommen[0].match(/^(?:ch(?:annel|\.?)?\s*)?(\d+)$/i);
+          if (!mCh) continue;
+          const chNr = parseInt(mCh[1], 10);
+          let stuk = "";
+          if (kolommen.length >= 3) {
+            const waarde = kolommen[1];
+            const functie = kolommen.slice(2).filter(Boolean).join(", ");
+            stuk = (waarde && functie) ? `${functie} (${waarde})` : (functie || waarde);
+          } else if (kolommen.length === 2) {
+            stuk = kolommen[1];
+          } else {
+            continue;
+          }
+          if (!kaart[chNr]) kaart[chNr] = [];
+          kaart[chNr].push(stuk);
+        }
+        const keys = Object.keys(kaart).map(Number);
+        if (keys.length) {
+          const maxCh = Math.max(...keys);
+          return Array.from({ length: maxCh }, (_, idx) => {
+            const i = idx + 1;
+            return kaart[i] ? `CH${i}: ${kaart[i].join(", ")}` : `CH${i}: Reserved / No function`;
+          });
+        }
+      }
+
+      const regels = [];
+      for (const s of lijnen) {
+        const m = s.match(/^(?:ch(?:annel|\.?)?\s*)?(\d+)\s*[:\-\|\t;\.\)]+\s*(.+)$/i) || s.match(/^(?:ch(?:annel|\.?)?\s*)?(\d+)\s+(.+)$/i);
+        if (m) {
+          regels.push([parseInt(m[1], 10), m[2].replace(/\s+/g, " ").trim()]);
+        }
+      }
+      if (!regels.length) return [];
+      regels.sort((a, b) => a[0] - b[0]);
+      const maxCh = regels[regels.length - 1][0];
+      const kaartTxt = Object.fromEntries(regels);
+      return Array.from({ length: maxCh }, (_, idx) => {
+        const i = idx + 1;
+        return `CH${i}: ${kaartTxt[i] || "Reserved / No function"}`;
+      });
+    }
+
+    function parseChartPreview() {
+      const ruweTekst = document.getElementById("chartInput").value;
+      laatsteParsedIndeling = parseDmxChartTekst(ruweTekst);
+      const countLabel = document.getElementById("parsedCountLabel");
+      const previewBox = document.getElementById("parsedPreviewBox");
+      countLabel.textContent = `${laatsteParsedIndeling.length} kanalen herkend`;
+      if (laatsteParsedIndeling.length > 0) {
+        previewBox.classList.remove("hidden");
+        previewBox.innerHTML = laatsteParsedIndeling.map(r => `<div>${escapeHtml(r)}</div>`).join("");
+      } else {
+        previewBox.classList.add("hidden");
+        previewBox.innerHTML = "";
+      }
+    }
+
+    function bewaarNieuwProfiel() {
+      const naam = document.getElementById("nieuwProfielNaam").value.trim();
+      if (!naam) {
+        toonToast("Vul eerst een naam voor het profiel in.", "warning");
+        return;
+      }
+      parseChartPreview();
+      if (laatsteParsedIndeling.length === 0) {
+        toonToast("Geen geldige kanalen herkend in de geplakte tekst.", "error");
+        return;
+      }
+      const code = naam.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16) || ("eigen_" + Date.now());
+      eigenProfielen[code] = {
+        naam,
+        trefwoorden: [naam.toLowerCase()],
+        kanalen: laatsteParsedIndeling.length,
+        indeling: laatsteParsedIndeling
+      };
+      slaOpInStorage();
+      vulProfielDropdown();
+      renderProfielenBibliotheek();
+      sluitChartModal();
+      document.getElementById("nieuwProfielNaam").value = "";
+      document.getElementById("chartInput").value = "";
+      document.getElementById("parsedPreviewBox").classList.add("hidden");
+      toonToast(`Profiel '${naam}' opgeslagen!`, "success");
+    }
+
+    function verwijderEigenProfiel(code) {
+      const p = eigenProfielen[code];
+      delete eigenProfielen[code];
+      for (const app of apparaten) {
+        if (app.profiel === code) app.profiel = null;
+      }
+      vulProfielDropdown();
+      renderAlles();
+      if (p) toonToast(`Profiel '${p.naam}' verwijderd.`, "info");
+    }
+
+    // =========================================================================
+    // 7. IMPORT & EXPORT (TXT & DYMO CSV)
+    // =========================================================================
+    function importeerTxtBestand(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const tekst = String(e.target.result || "");
+        const regels = tekst.split(/\r?\n/);
+        let nieuwBlok8 = false;
+        let nieuwRook = 0;
+        const ruweRijen = [];
+
+        for (const regel of regels) {
+          if (regel.includes("BLOKKEN VAN 8")) nieuwBlok8 = true;
+          const delen = regel.split("|").map(d => d.trim());
+          if (delen.length === 6 && /^\d+$/.test(delen[0])) {
+            const naam = delen[1];
+            const kan = parseInt(delen[2], 10);
+            const start = parseInt(delen[3], 10);
+            const info = delen[5];
+            if (naam.toLowerCase() === "rookmachine" && start + kan - 1 === MAX_KANALEN) {
+              nieuwRook = kan;
+            } else {
+              const m = info.match(/\(Zelfde als (.+?)\)/);
+              const vast = info.includes("(Vast adres)") ? start : null;
+              ruweRijen.push({ naam, kanalen: kan, bronNaam: m ? m[1] : null, vastStart: vast, profiel: vindProfielCode(naam) });
+            }
+          }
+        }
+
+        if (ruweRijen.length === 0 && nieuwRook === 0) {
+          toonToast("Geen geldige DMX-patchlijstregels gevonden in het bestand.", "error");
+          return;
+        }
+
+        const nieuwApparaten = [];
+        ruweRijen.forEach((rij, i) => {
+          const bron = rij.bronNaam ? nieuwApparaten.find(a => a.naam === rij.bronNaam && !a.kopieVanId) : null;
+          nieuwApparaten.push({
+            id: "imp_" + Date.now() + "_" + i,
+            naam: rij.naam,
+            profiel: rij.profiel,
+            kanalen: rij.kanalen,
+            kopieVanId: bron ? bron.id : null,
+            vastStart: rij.vastStart,
+            start: 1,
+            eind: rij.kanalen
+          });
+        });
+
+        apparaten = nieuwApparaten;
+        blok8 = nieuwBlok8;
+        rookKan = nieuwRook;
+        openDetails.clear();
+        renderAlles();
+        toonToast(`${apparaten.length} apparaat/apparaten geïmporteerd uit '${file.name}'!`, "success");
+        event.target.value = "";
+      };
+      reader.readAsText(file, "utf-8");
+    }
+
+    function exporteerTXT() {
+      const { overzicht } = getOverzicht();
+      if (overzicht.length === 0) {
+        toonToast("Voeg eerst apparaten toe om te exporteren.", "warning");
+        return;
+      }
+      const modus = blok8 ? "BLOKKEN VAN 8 (SCHUIF 1)" : "AANSLUITEND DOORTELLEN";
+      const nu = new Date();
+      const datumStr = `${String(nu.getDate()).padStart(2, '0')}-${String(nu.getMonth() + 1).padStart(2, '0')}-${nu.getFullYear()} ${String(nu.getHours()).padStart(2, '0')}:${String(nu.getMinutes()).padStart(2, '0')}`;
+
+      const regels = [
+        `DMX PATCHLIJST - UNIVERSE 1 (${modus})`,
+        `Gegenereerd op: ${datumStr}`,
+        "=".repeat(102),
+        `${"NR".padEnd(3)} | ${"APPARAAT".padEnd(32)} | ${"KAN".padEnd(3)} | ${"START".padEnd(5)} | ${"BEREIK".padEnd(11)} | CONTROLLER (PAGINA & SCHUIF)`,
+        "-".repeat(102)
+      ];
+
+      overzicht.forEach((item, i) => {
+        const bereik = item.start === item.eind ? `${item.start}` : `${item.start} t/m ${item.eind}`;
+        let info = formatteerPosities(item.start, item.eind);
+        if (item.kopieNaam) info += ` (Zelfde als ${item.kopieNaam})`;
+        else if (item.vastStart) info += " (Vast adres)";
+        regels.push(`${String(i + 1).padEnd(3)} | ${item.naam.slice(0, 32).padEnd(32)} | ${String(item.kanalen).padEnd(3)} | ${String(item.start).padEnd(5)} | ${bereik.padEnd(11)} | ${info}`);
+        haalKanaalRegels(item).forEach((lijn, offset) => {
+          const dmxCh = item.start + offset;
+          const ps = kanaalNaarSchuif(dmxCh);
+          regels.push(`    |   -> DMX ${String(dmxCh).padEnd(3)} | Pag ${String(ps.pag).padEnd(2)}: Schuif ${ps.schuif} | ${lijn}`);
+        });
+      });
+
+      downloadBestand(regels.join("\n"), "dmx-patchlijst.txt", "text/plain;charset=utf-8");
+      toonToast("TXT-patchlijst gedownload!", "success");
+    }
+
+    function exporteerCSV() {
+      const { overzicht } = getOverzicht();
+      if (overzicht.length === 0) {
+        toonToast("Voeg eerst apparaten toe om te exporteren.", "warning");
+        return;
+      }
+      // DYMO CSV: puntkomma-gescheiden met UTF-8 BOM
+      const rijen = [["Device", "Startadres", "Kanalen", "Controller"]];
+      overzicht.forEach((item) => {
+        const startStr = `DMX ${String(item.start).padStart(3, "0")}`;
+        rijen.push([
+          `"${item.naam.replace(/"/g, '""')}"`,
+          startStr,
+          `${item.kanalen} kan.`,
+          `"${formatteerPosities(item.start, item.eind)}"`
+        ]);
+      });
+      const csv = "\uFEFF" + rijen.map(r => r.join(";")).join("\n");
+      downloadBestand(csv, "dmx_patchlijst_dymo.csv", "text/csv;charset=utf-8");
+      toonToast("DYMO CSV gedownload!", "success");
+    }
+
+    // =========================================================================
+    // 8. GOOGLE AI (GEMINI) VERBINDINGSTEST & PROFIEL ZOEKEN
+    // =========================================================================
+    function bewaarGeminiKey() {
+      const key = document.getElementById("geminiKeyInput").value.trim();
+      localStorage.setItem(STORAGE_KEY_GEMINI, key);
+      toonToast(key ? "Gemini API-key lokaal opgeslagen." : "Gemini API-key gewist.", "info");
+    }
+
+    function verwijderGeminiKey() {
+      localStorage.removeItem(STORAGE_KEY_GEMINI);
+      document.getElementById("geminiKeyInput").value = "";
+      document.getElementById("aiStatusBox").classList.add("hidden");
+      toonToast("Gemini API-key verwijderd.", "info");
+    }
+
+    function toonAiStatus(tekst, ok) {
+      const box = document.getElementById("aiStatusBox");
+      box.classList.remove("hidden");
+      box.className = `mt-2 px-3 py-2.5 rounded-xl border text-xs font-mono ${ok ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-300" : "bg-red-950/60 border-red-500/40 text-red-300"}`;
+      box.textContent = tekst;
+    }
+
+    async function testGoogleAI() {
+      const key = document.getElementById("geminiKeyInput").value.trim();
+      if (!key) {
+        toonToast("Voer eerst een Gemini API-key in.", "warning");
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY_GEMINI, key);
+      toonAiStatus("Verbinding testen...", true);
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: "Antwoord met exact 1 woord: OK" }] }] })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const antw = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "OK";
+        toonAiStatus(`SUCCES! Verbonden met Gemini. Antwoord: '${antw}'`, true);
+      } catch (e) {
+        toonAiStatus(`FOUT bij verbinden met Google AI: ${e.message}`, false);
+      }
+    }
+
+    async function zoekProfielViaAI() {
+      const zoekterm = document.getElementById("aiZoekInput").value.trim();
+      const key = document.getElementById("geminiKeyInput").value.trim();
+      if (!zoekterm) { toonToast("Vul een merk/model in.", "warning"); return; }
+      if (!key) { toonToast("Sla eerst een Gemini API-key op.", "warning"); return; }
+      toonAiStatus(`Google AI raadplegen voor '${zoekterm}'...`, true);
+      try {
+        const prompt = `Geef uitsluitend geldige JSON terug (geen markdown of uitleg) met de DMX512 kanaalindeling voor '${zoekterm}'. Formaat: {"naam": "Volledige modelnaam", "kanalen": aantal_int, "indeling": ["CH1: functie (waarden)", "CH2: ..."]}.`;
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        let tekst = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+        tekst = tekst.replace(/^```json\s*|\s*```$/g, "").trim();
+        const parsed = JSON.parse(tekst);
+        if (!parsed.indeling || !parsed.indeling.length) throw new Error("Geen kanalen ontvangen.");
+        const volNaam = parsed.naam || zoekterm;
+        const code = volNaam.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16) || ("ai_" + Date.now());
+        eigenProfielen[code] = { naam: volNaam, trefwoorden: [volNaam.toLowerCase(), zoekterm.toLowerCase()], kanalen: parsed.indeling.length, indeling: parsed.indeling };
+        slaOpInStorage();
+        vulProfielDropdown();
+        renderProfielenBibliotheek();
+        toonAiStatus(`Profiel '${volNaam}' (${parsed.indeling.length} kan.) gevonden en opgeslagen!`, true);
+        toonToast(`'${volNaam}' toegevoegd aan bibliotheek!`, "success");
+      } catch (e) {
+        toonAiStatus(`Zoeken mislukt: ${e.message}`, false);
+      }
+    }
+
+    function downloadBestand(inhoud, bestandsnaam, mimeType) {
+      const blob = new Blob([inhoud], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = bestandsnaam;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // =========================================================================
+    // 8. INITIALISATIE
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      laadUitStorage();
+      vulProfielDropdown();
+      renderAlles();
+    });
+  </script>
+</body>
+</html>

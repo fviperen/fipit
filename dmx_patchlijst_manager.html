@@ -625,13 +625,29 @@
     function laadUitStorage() {
       try {
         const pData = localStorage.getItem(STORAGE_KEY_PROFIELEN);
-        if (pData) eigenProfielen = JSON.parse(pData) || {};
+        if (pData) {
+          const parsedProf = JSON.parse(pData);
+          if (parsedProf && typeof parsedProf === "object" && !Array.isArray(parsedProf)) {
+            const schoon = {};
+            for (const [k, v] of Object.entries(parsedProf)) {
+              if (!isVerbodenProfielCode(k) && v && typeof v === "object" && Array.isArray(v.indeling)) {
+                schoon[k] = v;
+              }
+            }
+            eigenProfielen = schoon;
+          }
+        }
         const bData = localStorage.getItem(STORAGE_KEY_BLOK8);
         if (bData) blok8 = JSON.parse(bData) === true;
         const rData = localStorage.getItem(STORAGE_KEY_ROOK);
-        if (rData) rookKan = parseInt(JSON.parse(rData), 10) || 0;
+        if (rData) rookKan = Math.max(0, Math.min(MAX_KANALEN, parseInt(JSON.parse(rData), 10) || 0));
         const aData = localStorage.getItem(STORAGE_KEY_PATCH);
-        if (aData) apparaten = JSON.parse(aData) || [];
+        if (aData) {
+          const parsedApp = JSON.parse(aData);
+          apparaten = Array.isArray(parsedApp)
+            ? parsedApp.filter(a => a && typeof a === "object" && typeof a.naam === "string" && Number.isFinite(Number(a.kanalen)))
+            : [];
+        }
         const gKeyLocal = localStorage.getItem(STORAGE_KEY_GEMINI);
         const gKeySession = sessionStorage.getItem(STORAGE_KEY_GEMINI);
         const gKey = gKeyLocal || gKeySession;
@@ -1441,7 +1457,7 @@
       const reader = new FileReader();
       reader.onload = (e) => {
         const tekst = String(e.target.result || "");
-        const regels = tekst.split(/\r?\n/).slice(0, 500);
+        const regels = tekst.split(/\r?\n/).slice(0, 500).map(r => r.slice(0, 500));
         let nieuwBlok8 = false;
         let nieuwRook = 0;
         const ruweRijen = [];

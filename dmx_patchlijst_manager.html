@@ -1566,7 +1566,7 @@
       localStorage.setItem(STORAGE_KEY_GEMINI, key);
       toonAiStatus("Verbinding testen...", true);
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(key)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ contents: [{ parts: [{ text: "Antwoord met exact 1 woord: OK" }] }] })
@@ -1588,7 +1588,7 @@
       toonAiStatus(`Google AI raadplegen voor '${zoekterm}'...`, true);
       try {
         const prompt = `Geef uitsluitend geldige JSON terug (geen markdown of uitleg) met de DMX512 kanaalindeling voor '${zoekterm}'. Formaat: {"naam": "Volledige modelnaam", "kanalen": aantal_int, "indeling": ["CH1: functie (waarden)", "CH2: ..."]}.`;
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(key)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
